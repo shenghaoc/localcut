@@ -1,12 +1,14 @@
 import { describe, it, expect, afterEach } from 'vite-plus/test';
 import { render } from 'solid-js/web';
 import { createSignal, For } from 'solid-js';
-import { Tabs } from '@ark-ui/solid/tabs';
+import { Tabs } from '../ui/components/tabs';
 import '../global.css';
 import {
 	CAPTURE_SIDE_RAIL_TABS,
 	SIDE_RAIL_TABS,
+	SIDE_RAIL_TAB_ELEMENT_IDS,
 	isSideRailTab,
+	sideRailTabPanelId,
 	sideRailTabTriggerId,
 	type CaptureSideRailTab,
 	type SideRailTab
@@ -19,7 +21,11 @@ function nextFrame(): Promise<void> {
 	return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
-function renderSideRailTabs(widthPx = 302): HTMLElement {
+function renderSideRailTabs(widthPx = 302): {
+	container: HTMLElement;
+	value: () => SideRailTab;
+	setValue: (tab: SideRailTab) => void;
+} {
 	const container = document.createElement('div');
 	container.style.width = `${widthPx}px`;
 	document.body.appendChild(container);
@@ -29,14 +35,15 @@ function renderSideRailTabs(widthPx = 302): HTMLElement {
 			<Tabs.Root
 				class="side-rail-tabs"
 				value={value()}
-				onValueChange={(details) => {
-					if (isSideRailTab(details.value)) setValue(details.value);
+				ids={SIDE_RAIL_TAB_ELEMENT_IDS}
+				onValueChange={(next) => {
+					if (isSideRailTab(next)) setValue(next);
 				}}
 			>
 				<Tabs.List class="side-rail-tab-bar" aria-label="Side panel tabs">
 					<For each={SIDE_RAIL_TABS}>
 						{(tab) => (
-							<Tabs.Trigger id={sideRailTabTriggerId(tab.id)} value={tab.id} class="side-rail-tab">
+							<Tabs.Trigger value={tab.id} class="side-rail-tab">
 								{tab.label}
 							</Tabs.Trigger>
 						)}
@@ -45,12 +52,21 @@ function renderSideRailTabs(widthPx = 302): HTMLElement {
 						›
 					</button>
 				</Tabs.List>
+				<div class="side-rail-tab-content">
+					<For each={SIDE_RAIL_TABS}>
+						{(tab) => (
+							<Tabs.Content value={tab.id} class="side-rail-tab-panel">
+								<button type="button">{tab.label} panel</button>
+							</Tabs.Content>
+						)}
+					</For>
+				</div>
 			</Tabs.Root>
 		),
 		container
 	);
 	disposers.push(dispose);
-	return container;
+	return { container, value, setValue };
 }
 
 function renderSecondaryCaptureTabs(): HTMLElement {
@@ -153,7 +169,7 @@ afterEach(() => {
 
 describe('right-rail primary destinations (IA-T4 / IA-T5)', () => {
 	it('fits and switches all four destinations inside a 1280x720 rail width', async () => {
-		const container = renderSideRailTabs();
+		const { container } = renderSideRailTabs();
 		await nextFrame();
 
 		const bar = container.querySelector<HTMLElement>('.side-rail-tab-bar');
@@ -182,6 +198,37 @@ describe('right-rail primary destinations (IA-T4 / IA-T5)', () => {
 			await nextFrame();
 			expect(tab.getAttribute('data-selected')).not.toBeNull();
 		}
+	});
+
+	it('links rail tabs to app-owned panel ids and follows keyboard and programmatic switches', async () => {
+		const { container, value, setValue } = renderSideRailTabs();
+		await nextFrame();
+		const tab = (id: SideRailTab) => document.getElementById(sideRailTabTriggerId(id))!;
+		const panels = () => Array.from(container.querySelectorAll<HTMLElement>('[role="tabpanel"]'));
+
+		expect(tab('inspector').getAttribute('aria-controls')).toBe(sideRailTabPanelId('inspector'));
+		expect(panels().map((panel) => panel.id)).toEqual([sideRailTabPanelId('inspector')]);
+		expect(panels()[0]!.getAttribute('aria-labelledby')).toBe(sideRailTabTriggerId('inspector'));
+
+		tab('inspector').focus();
+		tab('inspector').dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+		);
+		await nextFrame();
+		expect(value()).toBe('text');
+		expect(document.activeElement).toBe(tab('text'));
+		expect(tab('text').tabIndex).toBe(0);
+
+		tab('text').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+		await nextFrame();
+		expect(value()).toBe('capture');
+
+		// App-owned switches (clip selection, captions messages, retake flow).
+		setValue('inspector');
+		await nextFrame();
+		expect(tab('inspector').hasAttribute('data-selected')).toBe(true);
+		expect(tab('capture').hasAttribute('data-selected')).toBe(false);
+		expect(panels().map((panel) => panel.id)).toEqual([sideRailTabPanelId('inspector')]);
 	});
 
 	it('keeps secondary Capture destinations at three jobs (Replay lives under Record)', async () => {

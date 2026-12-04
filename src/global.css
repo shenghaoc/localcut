@@ -1182,7 +1182,6 @@ body {
 }
 
 .export-popover {
-	z-index: 5;
 	width: min(320px, calc(100vw - 1rem));
 	padding: 0.9rem;
 	box-shadow: var(--shadow-lg);
@@ -4923,11 +4922,70 @@ button.status-badge:hover {
 	flex: 0 0 auto;
 }
 
+/* ── Popover primitive (src/ui/components/popover.tsx) ───────────────── */
+
+/* Content renders in the top layer, so no z-index is needed. Zero specificity
+   keeps component classes (.export-popover, .command-popover, …) in charge.
+   Content is no longer portalled to <body>: reset inherited text properties
+   to the body defaults so toolbar or media-bin typography cannot leak in. */
+:where(.ui-popover) {
+	inset: auto;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	overflow: visible;
+	color: var(--text);
+	font-family: var(--font-ui);
+	font-size: var(--text-body);
+	font-style: normal;
+	font-weight: 400;
+	font-feature-settings: 'ss01', 'cv11';
+	line-height: normal;
+	letter-spacing: normal;
+	text-align: start;
+	text-transform: none;
+	white-space: normal;
+	position-anchor: var(--popover-anchor);
+	position-try-fallbacks:
+		flip-block,
+		flip-inline,
+		flip-block flip-inline;
+}
+
+:where([data-popover-trigger]) {
+	anchor-name: var(--popover-anchor);
+}
+
+:where(.ui-popover[data-placement='bottom-start']) {
+	position-area: bottom span-right;
+	margin-top: var(--popover-gutter);
+}
+
+:where(.ui-popover[data-placement='bottom-end']) {
+	position-area: bottom span-left;
+	margin-top: var(--popover-gutter);
+}
+
+:where(.ui-popover[data-placement='right-start']) {
+	position-area: right span-bottom;
+	margin-left: var(--popover-gutter);
+}
+
+/* Content that fits on neither side stays on its preferred side instead of
+   sliding over the trigger (main axis only; the cross axis still slides to
+   stay in the viewport). */
+:where(.ui-popover[data-placement^='bottom-']) {
+	align-self: unsafe start;
+}
+
+:where(.ui-popover[data-placement='right-start']) {
+	justify-self: unsafe start;
+}
+
 /* ── Media info popover ───────────────────────────────────────────────── */
 
 .media-info-popover {
-	position: relative;
-	z-index: 5;
 	width: min(280px, calc(100vw - 2rem));
 	padding: var(--space-xl);
 	box-shadow: var(--shadow-lg);
@@ -7526,7 +7584,7 @@ body::-webkit-scrollbar-thumb:hover,
 }
 
 /* =============================================================
-   Editor-kit PPTX + Ark UI migration
+   Editor-kit PPTX chrome
    The outer workspace remains: dock-left / preview / side-rail.
    ============================================================= */
 
@@ -7826,7 +7884,6 @@ body::-webkit-scrollbar-thumb:hover,
 }
 
 .command-popover {
-	z-index: 55;
 	width: min(420px, calc(100vw - 28px));
 	padding: 8px;
 	border: 1px solid var(--edge-strong);
@@ -8250,11 +8307,6 @@ body::-webkit-scrollbar-thumb:hover,
 				var(--preview-aspect-num, 1.778)
 		)
 	);
-}
-
-.export-popover,
-.media-info-popover {
-	z-index: 55;
 }
 
 @media (max-width: 900px) {

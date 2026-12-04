@@ -9,7 +9,7 @@ import {
 	onMount,
 	onCleanup
 } from 'solid-js';
-import { Tabs } from '@ark-ui/solid/tabs';
+import { Tabs } from './components/tabs';
 import { useRegisterSW } from 'virtual:pwa-register/solid';
 import { ChevronsLeft, ChevronsRight, Link2, RotateCcw, Plus } from 'lucide-solid';
 import {
@@ -87,9 +87,9 @@ import {
 	CAPTURE_SIDE_RAIL_TABS,
 	SIDE_RAIL_TABS,
 	SIDE_RAIL_COLLAPSED_KEY,
+	SIDE_RAIL_TAB_ELEMENT_IDS,
 	isSideRailTab,
 	migrateLegacySideRailTab,
-	sideRailTabPanelId,
 	sideRailTabTriggerId,
 	visibleTextSideRailTabs,
 	sideRailTabLabel,
@@ -4970,20 +4970,15 @@ export function App() {
 								<Tabs.Root
 									class="side-rail-tabs"
 									value={activeSideRailTab()}
-									lazyMount
-									unmountOnExit
-									onValueChange={(details) => {
-										if (isSideRailTab(details.value)) setActiveSideRailTab(details.value);
+									ids={SIDE_RAIL_TAB_ELEMENT_IDS}
+									onValueChange={(value) => {
+										if (isSideRailTab(value)) setActiveSideRailTab(value);
 									}}
 								>
 									<Tabs.List class="side-rail-tab-bar" aria-label="Side panel tabs">
 										<For each={SIDE_RAIL_TABS}>
 											{(tab) => (
-												<Tabs.Trigger
-													id={sideRailTabTriggerId(tab.id)}
-													value={tab.id}
-													class="side-rail-tab"
-												>
+												<Tabs.Trigger value={tab.id} class="side-rail-tab">
 													{tab.label}
 												</Tabs.Trigger>
 											)}
@@ -5000,12 +4995,7 @@ export function App() {
 										</button>
 									</Tabs.List>
 									<div class="side-rail-tab-content">
-										<Tabs.Content
-											value="inspector"
-											id={sideRailTabPanelId('inspector')}
-											class="side-rail-tab-panel"
-											aria-labelledby={sideRailTabTriggerId('inspector')}
-										>
+										<Tabs.Content value="inspector" class="side-rail-tab-panel">
 											<Inspector
 												metadata={metadata()}
 												selectedClip={selectedClip()}
@@ -5267,12 +5257,7 @@ export function App() {
 												}
 											/>
 										</Tabs.Content>
-										<Tabs.Content
-											value="text"
-											id={sideRailTabPanelId('text')}
-											class="side-rail-tab-panel"
-											aria-labelledby={sideRailTabTriggerId('text')}
-										>
+										<Tabs.Content value="text" class="side-rail-tab-panel">
 											<SecondaryRailTabs
 												idPrefix="text"
 												label="Text tools"
@@ -5446,12 +5431,7 @@ export function App() {
 												</SecondaryRailPanel>
 											</Show>
 										</Tabs.Content>
-										<Tabs.Content
-											value="capture"
-											id={sideRailTabPanelId('capture')}
-											class="side-rail-tab-panel"
-											aria-labelledby={sideRailTabTriggerId('capture')}
-										>
+										<Tabs.Content value="capture" class="side-rail-tab-panel">
 											<SecondaryRailTabs
 												idPrefix="capture"
 												label="Capture tools"
@@ -5613,12 +5593,7 @@ export function App() {
 												/>
 											</SecondaryRailPanel>
 										</Tabs.Content>
-										<Tabs.Content
-											value="audio"
-											id={sideRailTabPanelId('audio')}
-											class="side-rail-tab-panel"
-											aria-labelledby={sideRailTabTriggerId('audio')}
-										>
+										<Tabs.Content value="audio" class="side-rail-tab-panel">
 											<SecondaryRailTabs
 												idPrefix="audio"
 												label="Audio tools"

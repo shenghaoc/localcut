@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
-import { ToggleGroup } from '@ark-ui/solid/toggle-group';
+import { ToggleGroup } from './components/toggle-group';
 import {
 	Film,
 	Flag,
@@ -259,8 +259,8 @@ export function Timeline(props: TimelineProps) {
 		props.onSeek(Math.max(0, Math.min(duration, time)));
 	}
 
-	function setTimelineModeValues(details: { value: string[] }): void {
-		const next = new Set(details.value);
+	function setTimelineModeValues(values: readonly string[]): void {
+		const next = new Set(values);
 		const snapEnabled = next.has('snap');
 		props.onSetSnapEnabled(snapEnabled);
 		props.onSetSnapToBeats(snapEnabled && next.has('beat'));

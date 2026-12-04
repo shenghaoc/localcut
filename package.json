@@ -26,7 +26,6 @@
 		"prepare": "vp config"
 	},
 	"dependencies": {
-		"@ark-ui/solid": "^5.39.3",
 		"@fontsource/dm-sans": "^5.3.0",
 		"@fontsource/jetbrains-mono": "^5.3.0",
 		"dompurify": "^3.4.16",

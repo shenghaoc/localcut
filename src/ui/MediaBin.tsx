@@ -1,6 +1,5 @@
 import { createEffect, For, Show } from 'solid-js';
-import { Portal } from 'solid-js/web';
-import { Popover } from '@ark-ui/solid/popover';
+import { Popover } from './components/popover';
 import {
 	AlertTriangle,
 	Film,
@@ -112,74 +111,69 @@ function MetaInfoPopover(props: { asset: MediaAssetSnapshot }) {
 	const notes = () => passiveMediaInfoMessages(props.asset);
 	const health = () => userVisibleHealthWarnings(props.asset.health?.warnings ?? []);
 	return (
-		<Popover.Root positioning={{ placement: 'right-start', gutter: 8 }}>
+		<Popover.Root placement="right-start" gutter={8}>
 			<Popover.Trigger
-				type="button"
 				class="media-bin-button"
 				aria-label={`File details for ${props.asset.fileName}`}
 				title="Show file details"
 			>
 				<Info size={13} aria-hidden="true" />
 			</Popover.Trigger>
-			<Portal>
-				<Popover.Positioner>
-					<Popover.Content
-						class="media-info-popover panel"
-						aria-label={`File details for ${props.asset.fileName}`}
-					>
-						<Popover.CloseTrigger
-							class="media-info-close"
-							aria-label="Close file details"
-							title="Close file details"
-						>
-							<X size={12} aria-hidden="true" />
-						</Popover.CloseTrigger>
-						<p class="media-info-filename">{props.asset.fileName}</p>
-						<dl class="media-info-rows">
-							<For each={metaRows(props.asset)}>
-								{(row) => (
-									<>
-										<dt class="media-info-label">{row.label}</dt>
-										<dd class="media-info-value">{row.value}</dd>
-									</>
-								)}
-							</For>
-						</dl>
-						<Show when={notes().length > 0}>
-							<ul class="media-info-notes">
-								<For each={notes()}>
-									{(note) => (
-										<li class="media-info-note-item">
-											<Info size={11} aria-hidden="true" />
-											<span>{note}</span>
-										</li>
-									)}
-								</For>
-							</ul>
-						</Show>
-						<Show when={health().length > 0}>
-							<ul class="media-info-health">
-								<For each={health()}>
-									{(w) => (
-										<li class={`media-info-health-item is-${w.severity}`}>
-											<AlertTriangle size={11} aria-hidden="true" />
-											<span>{w.message}</span>
-										</li>
-									)}
-								</For>
-							</ul>
-						</Show>
-						<Show when={proxy()} keyed>
-							{(label) => (
-								<p class="media-info-proxy">
-									<Gauge size={11} aria-hidden="true" />
-									<span>{label}</span>
-								</p>
+			<Popover.Content
+				class="media-info-popover panel"
+				aria-label={`File details for ${props.asset.fileName}`}
+			>
+				<Popover.CloseTrigger
+					class="media-info-close"
+					aria-label="Close file details"
+					title="Close file details"
+				>
+					<X size={12} aria-hidden="true" />
+				</Popover.CloseTrigger>
+				<p class="media-info-filename">{props.asset.fileName}</p>
+				<dl class="media-info-rows">
+					<For each={metaRows(props.asset)}>
+						{(row) => (
+							<>
+								<dt class="media-info-label">{row.label}</dt>
+								<dd class="media-info-value">{row.value}</dd>
+							</>
+						)}
+					</For>
+				</dl>
+				<Show when={notes().length > 0}>
+					<ul class="media-info-notes">
+						<For each={notes()}>
+							{(note) => (
+								<li class="media-info-note-item">
+									<Info size={11} aria-hidden="true" />
+									<span>{note}</span>
+								</li>
 							)}
-						</Show>
-					</Popover.Content>
-				</Popover.Positioner>
-			</Portal>
+						</For>
+					</ul>
+				</Show>
+				<Show when={health().length > 0}>
+					<ul class="media-info-health">
+						<For each={health()}>
+							{(w) => (
+								<li class={`media-info-health-item is-${w.severity}`}>
+									<AlertTriangle size={11} aria-hidden="true" />
+									<span>{w.message}</span>
+								</li>
+							)}
+						</For>
+					</ul>
+				</Show>
+				<Show when={proxy()} keyed>
+					{(label) => (
+						<p class="media-info-proxy">
+							<Gauge size={11} aria-hidden="true" />
+							<span>{label}</span>
+						</p>
+					)}
+				</Show>
+			</Popover.Content>
 		</Popover.Root>
 	);
 }
