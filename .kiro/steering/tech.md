@@ -3,7 +3,7 @@
 ## Core Stack
 
 - **Runtime**: Modern desktop browser with progressive capability tiers. Chromium with WebCodecs + WebGPU + SAB is the full-performance target; other browsers may run reduced client-side workflows when feature detection supports them.
-- **Frontend**: SolidJS (no meta-framework) + Vite + `vite-plugin-solid`.
+- **Frontend**: Solid 2 (`solid-js` + `@solidjs/web`; no meta-framework) + Vite + `@solidjs/vite-plugin`. Icons from `@lucide/solid`. Accessible chrome uses the in-house primitives in `src/ui/components/` (no third-party component library).
 - **Language**: TypeScript strict mode throughout.
 - **Package manager**: **pnpm only** (`packageManager` in `package.json`; `pnpm-lock.yaml` lockfile).
 - **Media I/O**: Mediabunny (latest) — tree-shaken MP4/QTFF/WebM demux/mux + WebCodecs abstractions.

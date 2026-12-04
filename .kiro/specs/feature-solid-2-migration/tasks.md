@@ -1,7 +1,8 @@
 # Tasks: Solid 2.0 Migration
 
-> Status: **In progress.** Owner chose Option A (replace Ark). Each phase is a
-> separate PR that leaves `vp run check` green.
+> Status: **Implemented.** Owner chose Option A (replace Ark). Each phase is a
+> separate PR that leaves `vp run check` green. Open before the last merge:
+> T3.5 (manual Document PiP check) and T3.7 (e2e green in CI).
 
 ## T0 — Gates
 
@@ -71,8 +72,11 @@
 
 ## Phase 4 — Docs
 
-- [ ] **T4.1** Update `.kiro/steering/tech.md` (Solid 2, `@solidjs/vite-plugin`).
-- [ ] **T4.2** Update `.kiro/skills/solid-patterns/SKILL.md` and `.kiro/steering/style.md`: split effects, returned cleanup, `onSettled`, write staging, no writes in compute.
-- [ ] **T4.3** Update the `AGENTS.md` P1 bullet "missing `onCleanup`" to also cover returned effect cleanup.
-- [ ] **T4.4** Add this spec to the `AGENTS.md` Active list while in progress, then move it to Completed.
-- [ ] **T4.5** Record bundle size before and after in the final PR.
+- [x] **T4.1** Update `.kiro/steering/tech.md` (Solid 2, `@solidjs/vite-plugin`).
+- [x] **T4.2** Update `.kiro/skills/solid-patterns/SKILL.md` and `.kiro/steering/style.md`: split effects, returned cleanup, `onSettled`, write staging, no writes in compute.
+  - Also `.kiro/steering/testing.md`: `render` from `@solidjs/web` and `flush()` at browser-test assertion boundaries.
+- [x] **T4.3** Update the `AGENTS.md` P1 bullet "missing `onCleanup`" to also cover returned effect cleanup.
+- [x] **T4.4** Add this spec to the `AGENTS.md` Active list while in progress, then move it to Completed.
+  - Also marks the Editor Kit Ark UI spec entry as superseded.
+- [x] **T4.5** Record bundle size before and after in the final PR.
+  - In the phase 4 PR description: `index-*.js` 921.68 kB (277.80 kB gzip) on `main` with Solid 1.9 + Ark → 787.76 kB (236.12 kB) after phase 1 → 852.42 kB (260.88 kB) on Solid 2.
