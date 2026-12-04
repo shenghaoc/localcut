@@ -73,7 +73,6 @@ function createFieldCopier(markCopiedField: (field: string) => void) {
 
 export const LanguageToolsPanel: Component<LanguageToolsPanelProps> = (props) => {
 	let panelRef: HTMLElement | undefined;
-	const [selectedTrackId, setSelectedTrackId] = createSignal<string>('');
 	const [targetLang, setTargetLang] = createSignal<'auto' | 'zh' | 'en'>('auto');
 	const [copiedField, setCopiedField] = createSignal<string | null>(null);
 	const markCopiedField = createCopiedFieldFeedback(setCopiedField);
@@ -85,26 +84,31 @@ export const LanguageToolsPanel: Component<LanguageToolsPanelProps> = (props) =>
 		return a === 'available' || a === 'downloadable' || a === 'downloading';
 	};
 
-	// `selectedTrackId` is read in the untracked effect phase: tracking it reran
-	// this effect after its own default write, and a manual track switch reset
-	// the user's target language.
+	// Writable derived signal: defaults to the first caption track while the
+	// panel is open and nothing is selected yet. Once the user (or the default)
+	// picks a track, `prev` short-circuits, so the choice persists across
+	// close/reopen and caption-track changes.
+	const [selectedTrackId, setSelectedTrackId] = createSignal<string>(
+		(prev: string | undefined) => prev || (props.open ? (props.captionTracks[0]?.id ?? '') : '')
+	);
+
 	createEffect(
-		() => ({
-			open: props.open,
-			embedded: embedded(),
-			firstTrackId: props.captionTracks[0]?.id,
-			detectorUsable: detectorUsable()
-		}),
-		(state) => {
-			if (!state.open) return;
-			if (!state.embedded) requestAnimationFrame(() => panelRef?.focus());
-			// Default to first track if none selected
-			if (!selectedTrackId() && state.firstTrackId) {
-				setSelectedTrackId(state.firstTrackId);
-			}
-			// Default to auto-detect when the detector is usable; otherwise the
-			// user must pick a target explicitly.
-			setTargetLang(state.detectorUsable ? 'auto' : 'en');
+		() => props.open && !embedded(),
+		(focusPanel) => {
+			if (!focusPanel) return;
+			const frame = requestAnimationFrame(() => panelRef?.focus());
+			return () => cancelAnimationFrame(frame);
+		}
+	);
+
+	// Default to auto-detect when the detector is usable; otherwise the user
+	// must pick a target explicitly. Reapplied on open and when detector
+	// availability changes.
+	createEffect(
+		() => (props.open ? detectorUsable() : null),
+		(usable) => {
+			if (usable === null) return;
+			setTargetLang(usable ? 'auto' : 'en');
 		}
 	);
 

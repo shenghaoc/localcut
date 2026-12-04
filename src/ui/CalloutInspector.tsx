@@ -4,7 +4,7 @@
  *  set-callout on change with 80 ms debounce.
  */
 
-import { createSignal, createEffect, Show, onCleanup } from 'solid-js';
+import { createSignal, Show, onCleanup } from 'solid-js';
 import type { CalloutPayload, CalloutStyle } from '../protocol';
 
 interface CalloutInspectorProps {
@@ -19,16 +19,11 @@ const PARAM_DEBOUNCE_MS = 80;
 export function CalloutInspector(props: CalloutInspectorProps) {
 	let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 
-	// oxlint-disable-next-line solid/reactivity -- intentional initial seed; createEffect below syncs external changes
-	const [localStyle, setLocalStyle] = createSignal<CalloutStyle>({ ...props.callout.style });
-
-	// Sync when external callout changes
-	createEffect(
-		() => props.callout.style,
-		(style) => {
-			setLocalStyle({ ...style });
-		}
-	);
+	// Writable derived signal: resets to the callout's style whenever it changes;
+	// local edits write it directly in between.
+	const [localStyle, setLocalStyle] = createSignal<CalloutStyle>(() => ({
+		...props.callout.style
+	}));
 
 	const updateStyle = (patch: Partial<CalloutStyle>) => {
 		const next = { ...localStyle(), ...patch };

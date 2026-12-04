@@ -4,7 +4,7 @@
  *  preview via the existing 80 ms debounce + worker message pattern.
  */
 
-import { createSignal, createEffect, Show, For, onCleanup } from 'solid-js';
+import { createSignal, Show, For, onCleanup } from 'solid-js';
 import type {
 	MediaAssetSnapshot,
 	PaddedBackgroundParams,
@@ -32,17 +32,14 @@ export function PaddedBackgroundPanel(props: PaddedBackgroundPanelProps) {
 
 	const enabled = () => props.paddedBackground != null;
 
+	// Writable derived signal: follows the clip's params when they change, and
+	// keeps the last local params while the background is off so re-enabling
+	// restores them. Local edits (dispatch) write it directly.
 	const [params, setParams] = createSignal<PaddedBackgroundParams>(
-		// oxlint-disable-next-line solid/reactivity -- intentional initial seed; createEffect below syncs external changes
-		props.paddedBackground ?? { ...DEFAULT_PADDED_BACKGROUND }
-	);
-
-	// Sync when external params change
-	createEffect(
-		() => props.paddedBackground,
-		(background) => {
-			if (background) setParams({ ...background });
-		}
+		(prev: PaddedBackgroundParams | undefined) =>
+			props.paddedBackground
+				? { ...props.paddedBackground }
+				: (prev ?? { ...DEFAULT_PADDED_BACKGROUND })
 	);
 
 	const dispatch = (next: PaddedBackgroundParams) => {

@@ -517,11 +517,6 @@ type FadeDraft = Pick<SelectedClipFades, 'audioFadeIn' | 'audioFadeOut'>;
 type TransformDraft = TransformParamsSnapshot;
 
 export function Inspector(props: InspectorProps) {
-	const [draft, setDraft] = createSignal<ClipEffectParamsSnapshot | null>(null);
-	const [mixDraft, setMixDraft] = createSignal<MixDraft | null>(null);
-	const [fadeDraft, setFadeDraft] = createSignal<FadeDraft | null>(null);
-	const [transformDraft, setTransformDraft] = createSignal<TransformDraft | null>(null);
-	const [titleDraft, setTitleDraft] = createSignal<TitleContentSnapshot | null>(null);
 	const titleTarget = { trackId: '', clipId: '' };
 	let titleTimer: ReturnType<typeof setTimeout> | undefined;
 	let titlePatch: { text?: string; style?: Partial<TitleStyleSnapshot> } = {};
@@ -538,6 +533,79 @@ export function Inspector(props: InspectorProps) {
 	const pendingTarget = { trackId: '', clipId: '' };
 	const mixTarget = { trackId: '' };
 	const fadeTarget = { trackId: '', clipId: '' };
+
+	// Local edit drafts are writable derived signals: they rebase on the incoming
+	// snapshot in the same flush (no effect relay), keeping keys that still have
+	// a local edit in flight so the worker echo does not clobber them. A new clip
+	// or track starts from its snapshot; the selection effects below flush the
+	// previous target's pending edits.
+	const [draft, setDraft] = createSignal<ClipEffectParamsSnapshot | null>(
+		(prev: ClipEffectParamsSnapshot | null | undefined) => {
+			const clip = props.selectedClip;
+			if (!clip) return null;
+			const next = { ...clip.effects };
+			if (!prev || pendingTarget.clipId !== clip.clipId) return next;
+			for (const key of new Set([...pending.keys(), ...debouncers.keys()])) {
+				next[key] = prev[key];
+			}
+			return next;
+		}
+	);
+	const [mixDraft, setMixDraft] = createSignal<MixDraft | null>(
+		(prev: MixDraft | null | undefined) => {
+			const mix = props.selectedTrackMix;
+			if (!mix) return null;
+			if (!prev || mixTarget.trackId !== mix.trackId) return { gain: mix.gain, pan: mix.pan };
+			return {
+				gain: mixPending.has('gain') || mixDebouncers.has('gain') ? prev.gain : mix.gain,
+				pan: mixPending.has('pan') || mixDebouncers.has('pan') ? prev.pan : mix.pan
+			};
+		}
+	);
+	const [fadeDraft, setFadeDraft] = createSignal<FadeDraft | null>(
+		(prev: FadeDraft | null | undefined) => {
+			const fades = props.selectedClipFades;
+			if (!fades) return null;
+			if (!prev || fadeTarget.clipId !== fades.clipId) {
+				return { audioFadeIn: fades.audioFadeIn, audioFadeOut: fades.audioFadeOut };
+			}
+			return {
+				audioFadeIn:
+					fadePending.has('audioFadeIn') || fadeDebouncers.has('audioFadeIn')
+						? prev.audioFadeIn
+						: fades.audioFadeIn,
+				audioFadeOut:
+					fadePending.has('audioFadeOut') || fadeDebouncers.has('audioFadeOut')
+						? prev.audioFadeOut
+						: fades.audioFadeOut
+			};
+		}
+	);
+	const [transformDraft, setTransformDraft] = createSignal<TransformDraft | null>(
+		(prev: TransformDraft | null | undefined) => {
+			const transform = props.selectedClipTransform;
+			if (!transform) return null;
+			const next = { ...transform.transform };
+			if (!prev || transformTarget.clipId !== transform.clipId) return next;
+			for (const spec of TRANSFORM_SLIDERS) {
+				if (transformPending.has(spec.key) || transformDebouncers.has(spec.key)) {
+					next[spec.key] = prev[spec.key];
+				}
+			}
+			return next;
+		}
+	);
+	// Mirror the authoritative content unless a local edit is still pending for
+	// this clip (debounce in flight), so the worker echo doesn't clobber typing.
+	const [titleDraft, setTitleDraft] = createSignal<TitleContentSnapshot | null>(
+		(prev: TitleContentSnapshot | null | undefined) => {
+			const title = props.selectedTitle;
+			if (!title) return null;
+			return prev && titleTimer !== undefined && titleTarget.clipId === title.clipId
+				? prev
+				: { text: title.title.text, style: { ...title.title.style } };
+		}
+	);
 	let lutInput: HTMLInputElement | undefined;
 	let lookPresetInput: HTMLInputElement | undefined;
 
@@ -926,18 +994,6 @@ export function Inspector(props: InspectorProps) {
 		titleTimer = setTimeout(flushTitle, PARAM_DEBOUNCE_MS);
 	}
 
-	function syncDraftFromClip(clip: SelectedClip) {
-		setDraft((prev) => {
-			const base = { ...clip.effects };
-			if (!prev) return base;
-			const next = { ...base };
-			for (const key of new Set([...pending.keys(), ...debouncers.keys()])) {
-				next[key] = prev[key];
-			}
-			return next;
-		});
-	}
-
 	function scheduleMixParam(key: keyof MixDraft, value: number) {
 		const mix = props.selectedTrackMix;
 		if (!mix) return;
@@ -1007,9 +1063,6 @@ export function Inspector(props: InspectorProps) {
 				fadeTarget.clipId = '';
 				skinMaskTarget.trackId = '';
 				skinMaskTarget.clipId = '';
-				setDraft(null);
-				setMixDraft(null);
-				setFadeDraft(null);
 				setSkinSmoothBypass(false);
 				return;
 			}
@@ -1022,7 +1075,6 @@ export function Inspector(props: InspectorProps) {
 			}
 			pendingTarget.trackId = clip.trackId;
 			pendingTarget.clipId = clip.clipId;
-			syncDraftFromClip(clip);
 		}
 	);
 
@@ -1032,21 +1084,12 @@ export function Inspector(props: InspectorProps) {
 			if (!mix) {
 				flushMixPending();
 				mixTarget.trackId = '';
-				setMixDraft(null);
 				return;
 			}
 			if (mixTarget.trackId && mixTarget.trackId !== mix.trackId) {
 				flushMixPending();
 			}
 			mixTarget.trackId = mix.trackId;
-			setMixDraft((prev) => {
-				const base = { gain: mix.gain, pan: mix.pan };
-				if (!prev) return base;
-				return {
-					gain: mixPending.has('gain') || mixDebouncers.has('gain') ? prev.gain : mix.gain,
-					pan: mixPending.has('pan') || mixDebouncers.has('pan') ? prev.pan : mix.pan
-				};
-			});
 		}
 	);
 
@@ -1057,7 +1100,6 @@ export function Inspector(props: InspectorProps) {
 				flushFadePending();
 				fadeTarget.trackId = '';
 				fadeTarget.clipId = '';
-				setFadeDraft(null);
 				return;
 			}
 			if (fadeTarget.clipId && fadeTarget.clipId !== fades.clipId) {
@@ -1065,20 +1107,6 @@ export function Inspector(props: InspectorProps) {
 			}
 			fadeTarget.trackId = fades.trackId;
 			fadeTarget.clipId = fades.clipId;
-			setFadeDraft((prev) => {
-				const base = { audioFadeIn: fades.audioFadeIn, audioFadeOut: fades.audioFadeOut };
-				if (!prev) return base;
-				return {
-					audioFadeIn:
-						fadePending.has('audioFadeIn') || fadeDebouncers.has('audioFadeIn')
-							? prev.audioFadeIn
-							: fades.audioFadeIn,
-					audioFadeOut:
-						fadePending.has('audioFadeOut') || fadeDebouncers.has('audioFadeOut')
-							? prev.audioFadeOut
-							: fades.audioFadeOut
-				};
-			});
 		}
 	);
 
@@ -1089,7 +1117,6 @@ export function Inspector(props: InspectorProps) {
 				flushTransformPending();
 				transformTarget.trackId = '';
 				transformTarget.clipId = '';
-				setTransformDraft(null);
 				return;
 			}
 			if (transformTarget.clipId && transformTarget.clipId !== transform.clipId) {
@@ -1097,17 +1124,6 @@ export function Inspector(props: InspectorProps) {
 			}
 			transformTarget.trackId = transform.trackId;
 			transformTarget.clipId = transform.clipId;
-			setTransformDraft((prev) => {
-				const base = { ...transform.transform };
-				if (!prev) return base;
-				const next = { ...base };
-				for (const spec of TRANSFORM_SLIDERS) {
-					if (transformPending.has(spec.key) || transformDebouncers.has(spec.key)) {
-						next[spec.key] = prev[spec.key];
-					}
-				}
-				return next;
-			});
 		}
 	);
 
@@ -1118,7 +1134,6 @@ export function Inspector(props: InspectorProps) {
 				flushTitle();
 				titleTarget.trackId = '';
 				titleTarget.clipId = '';
-				setTitleDraft(null);
 				return;
 			}
 			if (titleTarget.clipId && titleTarget.clipId !== title.clipId) {
@@ -1126,13 +1141,6 @@ export function Inspector(props: InspectorProps) {
 			}
 			titleTarget.trackId = title.trackId;
 			titleTarget.clipId = title.clipId;
-			// Mirror the authoritative content unless a local edit is still pending for
-			// this clip (debounce in flight), so the worker echo doesn't clobber typing.
-			setTitleDraft((prev) =>
-				prev && titleTimer !== undefined && titleTarget.clipId === title.clipId
-					? prev
-					: { text: title.title.text, style: { ...title.title.style } }
-			);
 		}
 	);
 
