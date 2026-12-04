@@ -32,7 +32,7 @@ Each spec has `design.md`, `requirements.md`, and `tasks.md` (bugfix specs use `
 
 **Active:**
 
-(none)
+- [**Solid 2.0 migration**](.kiro/specs/feature-solid-2-migration/tasks.md) — move the UI from `solid-js@1.9` to Solid 2.0 (`solid-js@2` + `@solidjs/web` + `@solidjs/vite-plugin`). Phase 1 replaces Ark UI (no Solid 2 release) with in-house Popover/Tabs/ToggleGroup/Menu primitives while still on 1.9; phase 2 swaps the toolchain, moves `lucide-solid` to `@lucide/solid`, and does the mechanical rewrite (split `createEffect`, `onSettled`, `Errored`, `For keyed={false}`, draft store setters); phase 3 audits write staging (microtask-batched setters) for zero dev diagnostics; phase 4 updates steering and docs.
 
 **Completed:**
 
