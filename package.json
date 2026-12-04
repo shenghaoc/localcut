@@ -35,7 +35,7 @@
 		"marked": "^18.1.0",
 		"mediabunny": "^1.61.3",
 		"onnxruntime-web": "1.30.0",
-		"solid-js": "^1.9.17"
+		"solid-js": "^1.9.20"
 	},
 	"devDependencies": {
 		"@playwright/test": "1.64.0",
