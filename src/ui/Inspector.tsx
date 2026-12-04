@@ -1,4 +1,4 @@
-import { Show, For, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
+import { Show, For, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
 import { ChevronLeft, ChevronRight, Diamond, RotateCcw, Upload } from '@lucide/solid';
 import { DEFAULT_BEAUTY_EFFECT, DEFAULT_SKIN_MASK } from '../protocol';
 import type {
@@ -544,12 +544,15 @@ export function Inspector(props: InspectorProps) {
 	const [skinSmoothBypass, setSkinSmoothBypass] = createSignal(false);
 	// Bypass is a per-clip preview toggle; reset it whenever the selected clip
 	// changes so an A/B from one clip doesn't leak into the next clip's view.
+	// The memo dedupes the id: `selectedClip` itself is recreated on every
+	// playhead update, and an effect reruns on every upstream change.
+	const selectedClipId = createMemo(() => props.selectedClip?.clipId);
 	createEffect(
-		on(
-			() => props.selectedClip?.clipId,
-			() => setSkinSmoothBypass(false),
-			{ defer: true }
-		)
+		selectedClipId,
+		() => {
+			setSkinSmoothBypass(false);
+		},
+		{ defer: true }
 	);
 	const skinMaskPending = new Map<string, number>();
 	const skinMaskDebouncers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -630,7 +633,10 @@ export function Inspector(props: InspectorProps) {
 		}
 	}
 
-	createEffect(on(() => props.selectedClip?.skinMask, resetSkinMaskDraftIfIdle, { defer: true }));
+	// Keyed on the mask object's identity (deduped by the memo), not on every
+	// `selectedClip` update.
+	const selectedSkinMask = createMemo(() => props.selectedClip?.skinMask);
+	createEffect(selectedSkinMask, resetSkinMaskDraftIfIdle, { defer: true });
 
 	function getSkinMaskDraft() {
 		const clip = props.selectedClip;
@@ -986,139 +992,149 @@ export function Inspector(props: InspectorProps) {
 		);
 	}
 
-	createEffect(() => {
-		const clip = props.selectedClip;
-		if (!clip) {
-			flushPending();
-			flushMixPending();
-			flushFadePending();
-			flushSkinMaskPending();
-			pendingTarget.trackId = '';
-			pendingTarget.clipId = '';
-			mixTarget.trackId = '';
-			fadeTarget.trackId = '';
-			fadeTarget.clipId = '';
-			skinMaskTarget.trackId = '';
-			skinMaskTarget.clipId = '';
-			setDraft(null);
-			setMixDraft(null);
-			setFadeDraft(null);
-			setSkinSmoothBypass(false);
-			return;
-		}
-		if (pendingTarget.clipId && pendingTarget.clipId !== clip.clipId) {
-			flushPending();
-		}
-		if (skinMaskTarget.clipId && skinMaskTarget.clipId !== clip.clipId) {
-			flushSkinMaskPending();
-			setSkinSmoothBypass(false);
-		}
-		pendingTarget.trackId = clip.trackId;
-		pendingTarget.clipId = clip.clipId;
-		syncDraftFromClip(clip);
-	});
-
-	createEffect(() => {
-		const mix = props.selectedTrackMix;
-		if (!mix) {
-			flushMixPending();
-			mixTarget.trackId = '';
-			setMixDraft(null);
-			return;
-		}
-		if (mixTarget.trackId && mixTarget.trackId !== mix.trackId) {
-			flushMixPending();
-		}
-		mixTarget.trackId = mix.trackId;
-		setMixDraft((prev) => {
-			const base = { gain: mix.gain, pan: mix.pan };
-			if (!prev) return base;
-			return {
-				gain: mixPending.has('gain') || mixDebouncers.has('gain') ? prev.gain : mix.gain,
-				pan: mixPending.has('pan') || mixDebouncers.has('pan') ? prev.pan : mix.pan
-			};
-		});
-	});
-
-	createEffect(() => {
-		const fades = props.selectedClipFades;
-		if (!fades) {
-			flushFadePending();
-			fadeTarget.trackId = '';
-			fadeTarget.clipId = '';
-			setFadeDraft(null);
-			return;
-		}
-		if (fadeTarget.clipId && fadeTarget.clipId !== fades.clipId) {
-			flushFadePending();
-		}
-		fadeTarget.trackId = fades.trackId;
-		fadeTarget.clipId = fades.clipId;
-		setFadeDraft((prev) => {
-			const base = { audioFadeIn: fades.audioFadeIn, audioFadeOut: fades.audioFadeOut };
-			if (!prev) return base;
-			return {
-				audioFadeIn:
-					fadePending.has('audioFadeIn') || fadeDebouncers.has('audioFadeIn')
-						? prev.audioFadeIn
-						: fades.audioFadeIn,
-				audioFadeOut:
-					fadePending.has('audioFadeOut') || fadeDebouncers.has('audioFadeOut')
-						? prev.audioFadeOut
-						: fades.audioFadeOut
-			};
-		});
-	});
-
-	createEffect(() => {
-		const transform = props.selectedClipTransform;
-		if (!transform) {
-			flushTransformPending();
-			transformTarget.trackId = '';
-			transformTarget.clipId = '';
-			setTransformDraft(null);
-			return;
-		}
-		if (transformTarget.clipId && transformTarget.clipId !== transform.clipId) {
-			flushTransformPending();
-		}
-		transformTarget.trackId = transform.trackId;
-		transformTarget.clipId = transform.clipId;
-		setTransformDraft((prev) => {
-			const base = { ...transform.transform };
-			if (!prev) return base;
-			const next = { ...base };
-			for (const spec of TRANSFORM_SLIDERS) {
-				if (transformPending.has(spec.key) || transformDebouncers.has(spec.key)) {
-					next[spec.key] = prev[spec.key];
-				}
+	createEffect(
+		() => props.selectedClip,
+		(clip) => {
+			if (!clip) {
+				flushPending();
+				flushMixPending();
+				flushFadePending();
+				flushSkinMaskPending();
+				pendingTarget.trackId = '';
+				pendingTarget.clipId = '';
+				mixTarget.trackId = '';
+				fadeTarget.trackId = '';
+				fadeTarget.clipId = '';
+				skinMaskTarget.trackId = '';
+				skinMaskTarget.clipId = '';
+				setDraft(null);
+				setMixDraft(null);
+				setFadeDraft(null);
+				setSkinSmoothBypass(false);
+				return;
 			}
-			return next;
-		});
-	});
+			if (pendingTarget.clipId && pendingTarget.clipId !== clip.clipId) {
+				flushPending();
+			}
+			if (skinMaskTarget.clipId && skinMaskTarget.clipId !== clip.clipId) {
+				flushSkinMaskPending();
+				setSkinSmoothBypass(false);
+			}
+			pendingTarget.trackId = clip.trackId;
+			pendingTarget.clipId = clip.clipId;
+			syncDraftFromClip(clip);
+		}
+	);
 
-	createEffect(() => {
-		const title = props.selectedTitle;
-		if (!title) {
-			flushTitle();
-			titleTarget.trackId = '';
-			titleTarget.clipId = '';
-			setTitleDraft(null);
-			return;
+	createEffect(
+		() => props.selectedTrackMix,
+		(mix) => {
+			if (!mix) {
+				flushMixPending();
+				mixTarget.trackId = '';
+				setMixDraft(null);
+				return;
+			}
+			if (mixTarget.trackId && mixTarget.trackId !== mix.trackId) {
+				flushMixPending();
+			}
+			mixTarget.trackId = mix.trackId;
+			setMixDraft((prev) => {
+				const base = { gain: mix.gain, pan: mix.pan };
+				if (!prev) return base;
+				return {
+					gain: mixPending.has('gain') || mixDebouncers.has('gain') ? prev.gain : mix.gain,
+					pan: mixPending.has('pan') || mixDebouncers.has('pan') ? prev.pan : mix.pan
+				};
+			});
 		}
-		if (titleTarget.clipId && titleTarget.clipId !== title.clipId) {
-			flushTitle();
+	);
+
+	createEffect(
+		() => props.selectedClipFades,
+		(fades) => {
+			if (!fades) {
+				flushFadePending();
+				fadeTarget.trackId = '';
+				fadeTarget.clipId = '';
+				setFadeDraft(null);
+				return;
+			}
+			if (fadeTarget.clipId && fadeTarget.clipId !== fades.clipId) {
+				flushFadePending();
+			}
+			fadeTarget.trackId = fades.trackId;
+			fadeTarget.clipId = fades.clipId;
+			setFadeDraft((prev) => {
+				const base = { audioFadeIn: fades.audioFadeIn, audioFadeOut: fades.audioFadeOut };
+				if (!prev) return base;
+				return {
+					audioFadeIn:
+						fadePending.has('audioFadeIn') || fadeDebouncers.has('audioFadeIn')
+							? prev.audioFadeIn
+							: fades.audioFadeIn,
+					audioFadeOut:
+						fadePending.has('audioFadeOut') || fadeDebouncers.has('audioFadeOut')
+							? prev.audioFadeOut
+							: fades.audioFadeOut
+				};
+			});
 		}
-		titleTarget.trackId = title.trackId;
-		titleTarget.clipId = title.clipId;
-		// Mirror the authoritative content unless a local edit is still pending for
-		// this clip (debounce in flight), so the worker echo doesn't clobber typing.
-		setTitleDraft((prev) =>
-			prev && titleTimer !== undefined && titleTarget.clipId === title.clipId
-				? prev
-				: { text: title.title.text, style: { ...title.title.style } }
-		);
-	});
+	);
+
+	createEffect(
+		() => props.selectedClipTransform,
+		(transform) => {
+			if (!transform) {
+				flushTransformPending();
+				transformTarget.trackId = '';
+				transformTarget.clipId = '';
+				setTransformDraft(null);
+				return;
+			}
+			if (transformTarget.clipId && transformTarget.clipId !== transform.clipId) {
+				flushTransformPending();
+			}
+			transformTarget.trackId = transform.trackId;
+			transformTarget.clipId = transform.clipId;
+			setTransformDraft((prev) => {
+				const base = { ...transform.transform };
+				if (!prev) return base;
+				const next = { ...base };
+				for (const spec of TRANSFORM_SLIDERS) {
+					if (transformPending.has(spec.key) || transformDebouncers.has(spec.key)) {
+						next[spec.key] = prev[spec.key];
+					}
+				}
+				return next;
+			});
+		}
+	);
+
+	createEffect(
+		() => props.selectedTitle,
+		(title) => {
+			if (!title) {
+				flushTitle();
+				titleTarget.trackId = '';
+				titleTarget.clipId = '';
+				setTitleDraft(null);
+				return;
+			}
+			if (titleTarget.clipId && titleTarget.clipId !== title.clipId) {
+				flushTitle();
+			}
+			titleTarget.trackId = title.trackId;
+			titleTarget.clipId = title.clipId;
+			// Mirror the authoritative content unless a local edit is still pending for
+			// this clip (debounce in flight), so the worker echo doesn't clobber typing.
+			setTitleDraft((prev) =>
+				prev && titleTimer !== undefined && titleTarget.clipId === title.clipId
+					? prev
+					: { text: title.title.text, style: { ...title.title.style } }
+			);
+		}
+	);
 
 	onCleanup(() => {
 		flushPending();
