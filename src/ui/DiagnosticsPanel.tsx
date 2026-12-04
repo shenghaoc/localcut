@@ -56,11 +56,12 @@ export function DiagnosticsPanel(props: DiagnosticsPanelProps) {
 	let panelRef: HTMLElement | undefined;
 	const [copyStatus, setCopyStatus] = createSignal<string | null>(null);
 
-	createEffect(() => {
-		if (props.open) {
-			requestAnimationFrame(() => panelRef?.focus());
+	createEffect(
+		() => props.open,
+		(open) => {
+			if (open) requestAnimationFrame(() => panelRef?.focus());
 		}
-	});
+	);
 	const reportText = createMemo(() => {
 		const snapshot = props.snapshot;
 		if (!snapshot) return '';

@@ -23,11 +23,12 @@ interface CapabilityPanelProps {
 export function CapabilityPanel(props: CapabilityPanelProps) {
 	let panelRef: HTMLElement | undefined;
 
-	createEffect(() => {
-		if (props.open) {
-			requestAnimationFrame(() => panelRef?.focus());
+	createEffect(
+		() => props.open,
+		(open) => {
+			if (open) requestAnimationFrame(() => panelRef?.focus());
 		}
-	});
+	);
 	return (
 		<Show when={props.open}>
 			<div class="capability-backdrop" onClick={() => props.onClose()} aria-hidden="true" />

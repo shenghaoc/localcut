@@ -67,9 +67,12 @@ export const SmartReframePanel: Component<SmartReframePanelProps> = (props) => {
 	};
 
 	// ARIA modal dialog pattern: move focus into the panel when it opens.
-	createEffect(() => {
-		if (props.open) requestAnimationFrame(() => panelRef?.focus());
-	});
+	createEffect(
+		() => props.open,
+		(open) => {
+			if (open) requestAnimationFrame(() => panelRef?.focus());
+		}
+	);
 
 	function settings(): ReframeAnalyseSettings {
 		return {

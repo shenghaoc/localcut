@@ -38,11 +38,12 @@ export function PaddedBackgroundPanel(props: PaddedBackgroundPanelProps) {
 	);
 
 	// Sync when external params change
-	createEffect(() => {
-		if (props.paddedBackground) {
-			setParams({ ...props.paddedBackground });
+	createEffect(
+		() => props.paddedBackground,
+		(background) => {
+			if (background) setParams({ ...background });
 		}
-	});
+	);
 
 	const dispatch = (next: PaddedBackgroundParams) => {
 		setParams(next);

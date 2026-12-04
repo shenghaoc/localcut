@@ -101,62 +101,70 @@ export function TimelineClip(props: TimelineClipProps) {
 	// Filmstrip: sample thumbnails across a video clip, requesting any that are
 	// missing and drawing the rest. Re-runs on zoom/trim (width changes the tile
 	// sampling) and when a transferred bitmap lands (thumbnailVersion bumps).
-	createEffect(() => {
-		if (props.isAudio || !props.getThumbnail || !props.requestThumbnails) return;
-		props.thumbnailVersion?.();
-		const canvas = filmstripCanvas;
-		if (!canvas) return;
-		const width = Math.max(1, Math.floor(props.clip.duration * props.pxPerSecond));
-		const tileCount = Math.min(
-			FILMSTRIP_MAX_TILES,
-			Math.max(1, Math.floor(width / FILMSTRIP_TILE_PX))
-		);
-		const times = filmstripTimestamps(props.clip, tileCount);
-		if (canvas.width !== width) canvas.width = width;
-		if (canvas.height !== FILMSTRIP_HEIGHT) canvas.height = FILMSTRIP_HEIGHT;
-		const ctx = canvas.getContext('2d');
-		if (!ctx) return;
-		ctx.clearRect(0, 0, width, FILMSTRIP_HEIGHT);
-
-		const tileW = width / tileCount;
-		const missing: number[] = [];
-		for (let i = 0; i < tileCount; i += 1) {
-			const entry = props.getThumbnail(props.clip.sourceId, times[i]!);
-			if (!entry) {
-				missing.push(times[i]!);
-				continue;
-			}
-			const scale = Math.max(tileW / entry.width, FILMSTRIP_HEIGHT / entry.height);
-			const dw = entry.width * scale;
-			const dh = entry.height * scale;
-			ctx.save();
-			ctx.beginPath();
-			ctx.rect(i * tileW, 0, tileW, FILMSTRIP_HEIGHT);
-			ctx.clip();
-			ctx.drawImage(
-				entry.bitmap,
-				i * tileW + (tileW - dw) / 2,
-				(FILMSTRIP_HEIGHT - dh) / 2,
-				dw,
-				dh
+	createEffect(
+		() => {
+			const getThumbnail = props.getThumbnail;
+			if (props.isAudio || !getThumbnail || !props.requestThumbnails) return null;
+			props.thumbnailVersion?.();
+			return { clip: props.clip, pxPerSecond: props.pxPerSecond, getThumbnail };
+		},
+		(target) => {
+			if (!target) return;
+			const { clip, getThumbnail } = target;
+			const canvas = filmstripCanvas;
+			if (!canvas) return;
+			const width = Math.max(1, Math.floor(clip.duration * target.pxPerSecond));
+			const tileCount = Math.min(
+				FILMSTRIP_MAX_TILES,
+				Math.max(1, Math.floor(width / FILMSTRIP_TILE_PX))
 			);
-			ctx.restore();
+			const times = filmstripTimestamps(clip, tileCount);
+			if (canvas.width !== width) canvas.width = width;
+			if (canvas.height !== FILMSTRIP_HEIGHT) canvas.height = FILMSTRIP_HEIGHT;
+			const ctx = canvas.getContext('2d');
+			if (!ctx) return;
+			ctx.clearRect(0, 0, width, FILMSTRIP_HEIGHT);
+
+			const tileW = width / tileCount;
+			const missing: number[] = [];
+			for (let i = 0; i < tileCount; i += 1) {
+				const entry = getThumbnail(clip.sourceId, times[i]!);
+				if (!entry) {
+					missing.push(times[i]!);
+					continue;
+				}
+				const scale = Math.max(tileW / entry.width, FILMSTRIP_HEIGHT / entry.height);
+				const dw = entry.width * scale;
+				const dh = entry.height * scale;
+				ctx.save();
+				ctx.beginPath();
+				ctx.rect(i * tileW, 0, tileW, FILMSTRIP_HEIGHT);
+				ctx.clip();
+				ctx.drawImage(
+					entry.bitmap,
+					i * tileW + (tileW - dw) / 2,
+					(FILMSTRIP_HEIGHT - dh) / 2,
+					dw,
+					dh
+				);
+				ctx.restore();
+			}
+			// Draw available tiles immediately, but debounce the worker requests: a live
+			// zoom/trim shifts the sampled timestamps every frame, which would otherwise
+			// flood the worker queue with timestamps abandoned on the next frame.
+			if (missing.length > 0) {
+				const sourceId = clip.sourceId;
+				pendingThumbRequest = missing;
+				if (thumbRequestTimer) clearTimeout(thumbRequestTimer);
+				thumbRequestTimer = setTimeout(() => {
+					thumbRequestTimer = null;
+					const times = pendingThumbRequest;
+					pendingThumbRequest = null;
+					if (times) props.requestThumbnails?.(sourceId, times);
+				}, 140);
+			}
 		}
-		// Draw available tiles immediately, but debounce the worker requests: a live
-		// zoom/trim shifts the sampled timestamps every frame, which would otherwise
-		// flood the worker queue with timestamps abandoned on the next frame.
-		if (missing.length > 0) {
-			const sourceId = props.clip.sourceId;
-			pendingThumbRequest = missing;
-			if (thumbRequestTimer) clearTimeout(thumbRequestTimer);
-			thumbRequestTimer = setTimeout(() => {
-				thumbRequestTimer = null;
-				const times = pendingThumbRequest;
-				pendingThumbRequest = null;
-				if (times) props.requestThumbnails?.(sourceId, times);
-			}, 140);
-		}
-	});
+	);
 
 	function scheduleTrim(clientX: number, trackRect: DOMRect) {
 		if (!activeTrimEdge || !props.onTrim) return;

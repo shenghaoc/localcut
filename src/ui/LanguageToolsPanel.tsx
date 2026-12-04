@@ -85,18 +85,28 @@ export const LanguageToolsPanel: Component<LanguageToolsPanelProps> = (props) =>
 		return a === 'available' || a === 'downloadable' || a === 'downloading';
 	};
 
-	createEffect(() => {
-		if (props.open) {
-			if (!embedded()) requestAnimationFrame(() => panelRef?.focus());
+	// `selectedTrackId` is read in the untracked effect phase: tracking it reran
+	// this effect after its own default write, and a manual track switch reset
+	// the user's target language.
+	createEffect(
+		() => ({
+			open: props.open,
+			embedded: embedded(),
+			firstTrackId: props.captionTracks[0]?.id,
+			detectorUsable: detectorUsable()
+		}),
+		(state) => {
+			if (!state.open) return;
+			if (!state.embedded) requestAnimationFrame(() => panelRef?.focus());
 			// Default to first track if none selected
-			if (!selectedTrackId() && props.captionTracks.length > 0) {
-				setSelectedTrackId(props.captionTracks[0].id);
+			if (!selectedTrackId() && state.firstTrackId) {
+				setSelectedTrackId(state.firstTrackId);
 			}
 			// Default to auto-detect when the detector is usable; otherwise the
 			// user must pick a target explicitly.
-			setTargetLang(detectorUsable() ? 'auto' : 'en');
+			setTargetLang(state.detectorUsable ? 'auto' : 'en');
 		}
-	});
+	);
 
 	const translateJob = () => props.translationState.job;
 	const draftJob = () => props.draftState.job;

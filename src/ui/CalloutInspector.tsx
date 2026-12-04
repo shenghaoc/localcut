@@ -23,9 +23,12 @@ export function CalloutInspector(props: CalloutInspectorProps) {
 	const [localStyle, setLocalStyle] = createSignal<CalloutStyle>({ ...props.callout.style });
 
 	// Sync when external callout changes
-	createEffect(() => {
-		setLocalStyle({ ...props.callout.style });
-	});
+	createEffect(
+		() => props.callout.style,
+		(style) => {
+			setLocalStyle({ ...style });
+		}
+	);
 
 	const updateStyle = (patch: Partial<CalloutStyle>) => {
 		const next = { ...localStyle(), ...patch };

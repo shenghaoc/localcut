@@ -79,11 +79,12 @@ export const AutoCaptionsPanel: Component<AutoCaptionsPanelProps> = (props) => {
 	let panelRef: HTMLElement | undefined;
 	const [language, setLanguage] = createSignal<string>('en');
 
-	createEffect(() => {
-		if (props.open) {
-			requestAnimationFrame(() => panelRef?.focus());
+	createEffect(
+		() => props.open,
+		(open) => {
+			if (open) requestAnimationFrame(() => panelRef?.focus());
 		}
-	});
+	);
 
 	const availability = () => asrActionAvailability(props.state, props.selectedClip);
 	const engineLabel = () => {

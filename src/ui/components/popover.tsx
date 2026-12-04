@@ -156,7 +156,10 @@ function PopoverContent(props: PopoverContentProps): JSX.Element {
 		else if (!open && shown()) el.hidePopover();
 	};
 
-	createEffect(() => sync(ctx.open()));
+	createEffect(
+		() => ctx.open(),
+		(open) => sync(open)
+	);
 
 	const focusInitial = (): void => {
 		if (!el) return;

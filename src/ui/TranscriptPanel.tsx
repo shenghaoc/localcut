@@ -1,5 +1,5 @@
 import { formatIsoForDisplay, isIsoTimestamp } from '../time';
-import { createEffect, createMemo, createSignal, For, on, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 import { Trash2 } from '@lucide/solid';
 import { TRANSCRIPT_WINDOW_RADIUS, computeSegmentWindow } from './transcript-window';
 import type {
@@ -187,7 +187,10 @@ export function TranscriptPanel(props: TranscriptPanelProps) {
 	// or active track changes so selecting a segment recenters the view.
 	const [viewAnchor, setViewAnchor] = createSignal<number | null>(null);
 	createEffect(
-		on([() => props.selectedSegmentIds[0], () => activeTrack()?.id], () => setViewAnchor(null))
+		() => [props.selectedSegmentIds[0], activeTrack()?.id] as const,
+		() => {
+			setViewAnchor(null);
+		}
 	);
 	const windowCenter = createMemo(() => viewAnchor() ?? activeSegmentIndex());
 	const segmentWindow = createMemo(() =>
@@ -239,9 +242,12 @@ export function TranscriptPanel(props: TranscriptPanelProps) {
 			.map((entry) => entry.track.id);
 	});
 
-	createEffect(() => {
-		setDraftText(activeSegment()?.text ?? '');
-	});
+	createEffect(
+		() => activeSegment()?.text ?? '',
+		(text) => {
+			setDraftText(text);
+		}
+	);
 
 	function toggleSegment(segmentId: string, checked: boolean): void {
 		const next = new Set(props.selectedSegmentIds);

@@ -72,23 +72,24 @@ export default function ScopePanel(props: ScopePanelProps) {
 	});
 
 	let rafHandle: number | null = null;
-	createEffect(() => {
-		// Re-arm whenever collapsed state flips or SAB swaps.
-		const collapsed = props.collapsed();
-		// This effect cancels and replaces the loop when the buffer changes.
-		const staticView = sabView();
-		if (rafHandle !== null) {
-			cancelAnimationFrame(rafHandle);
-			rafHandle = null;
-		}
-		if (collapsed || !staticView) return;
+	// Re-arm whenever collapsed state flips or SAB swaps. Each run cancels and
+	// replaces the loop when the buffer changes.
+	createEffect(
+		() => [props.collapsed(), sabView()] as const,
+		([collapsed, staticView]) => {
+			if (rafHandle !== null) {
+				cancelAnimationFrame(rafHandle);
+				rafHandle = null;
+			}
+			if (collapsed || !staticView) return;
 
-		const tick = () => {
-			paintFrame(staticView);
+			const tick = () => {
+				paintFrame(staticView);
+				rafHandle = requestAnimationFrame(tick);
+			};
 			rafHandle = requestAnimationFrame(tick);
-		};
-		rafHandle = requestAnimationFrame(tick);
-	});
+		}
+	);
 
 	onCleanup(() => {
 		if (rafHandle !== null) cancelAnimationFrame(rafHandle);

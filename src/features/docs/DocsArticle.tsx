@@ -1,4 +1,4 @@
-import { createEffect, createMemo, on } from 'solid-js';
+import { createEffect, createMemo } from 'solid-js';
 import { type DocSection, parseDocsPath } from './docsManifest';
 import { renderDocHtml } from './markdown';
 
@@ -15,14 +15,12 @@ export function DocsArticle(props: DocsArticleProps) {
 	// Switching sections is a page navigation: reset scroll and move focus to
 	// the article so keyboard and screen-reader users land on the new content.
 	createEffect(
-		on(
-			() => props.section.slug,
-			(_slug, previous) => {
-				if (!articleRef) return;
-				articleRef.scrollTop = 0;
-				if (previous !== undefined) articleRef.focus();
-			}
-		)
+		() => props.section.slug,
+		(_slug, previous) => {
+			if (!articleRef) return;
+			articleRef.scrollTop = 0;
+			if (previous !== undefined) articleRef.focus();
+		}
 	);
 
 	// Markdown cross-links to /docs/... stay inside the SPA.

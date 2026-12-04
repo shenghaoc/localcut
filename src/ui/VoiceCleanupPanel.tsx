@@ -105,12 +105,14 @@ export function VoiceCleanupPanel(props: VoiceCleanupPanelProps) {
 	const [customTargetLufs, setCustomTargetLufs] = createSignal(-14);
 	const [useCustomTarget, setUseCustomTarget] = createSignal(false);
 
-	createEffect(() => {
-		const target = props.settings.normalisationTargetLufs;
-		const custom = isCustomLufsTarget(target);
-		setUseCustomTarget(custom);
-		if (custom) setCustomTargetLufs(target);
-	});
+	createEffect(
+		() => props.settings.normalisationTargetLufs,
+		(target) => {
+			const custom = isCustomLufsTarget(target);
+			setUseCustomTarget(custom);
+			if (custom) setCustomTargetLufs(target);
+		}
+	);
 
 	const currentTarget = () =>
 		useCustomTarget() ? customTargetLufs() : props.settings.normalisationTargetLufs;

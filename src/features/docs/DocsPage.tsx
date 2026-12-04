@@ -30,9 +30,12 @@ export function DocsPage(props: DocsPageProps) {
 		pageRef?.focus();
 	});
 
-	createEffect(() => {
-		document.title = `${section().title} · LocalCut Studio User Guide`;
-	});
+	createEffect(
+		() => section().title,
+		(title) => {
+			document.title = `${title} · LocalCut Studio User Guide`;
+		}
+	);
 	onCleanup(() => {
 		document.title = originalTitle || 'LocalCut Studio';
 	});

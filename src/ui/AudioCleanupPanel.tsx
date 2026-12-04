@@ -104,11 +104,12 @@ export const AudioCleanupPanel: Component<AudioCleanupPanelProps> = (props) => {
 		audioContext = null;
 	});
 
-	createEffect(() => {
-		if (props.open) {
-			requestAnimationFrame(() => panelRef?.focus());
+	createEffect(
+		() => props.open,
+		(open) => {
+			if (open) requestAnimationFrame(() => panelRef?.focus());
 		}
-	});
+	);
 
 	const availability = () => cleanupActionAvailability(props.state, props.selectedClip);
 
