@@ -231,7 +231,17 @@ export default defineConfig({
 					'solid/no-array-handlers': 'off',
 					'solid/prefer-show': 'off',
 					'solid/no-proxy-apis': 'off',
-					'solid/prefer-classlist': 'off'
+					'solid/prefer-classlist': 'off',
+					// Solid 2 rules from the plugin's `v2` preset (server-function rules
+					// omitted: the app has no server runtime).
+					'solid/removed-api': 'error',
+					'solid/no-single-arg-create-effect': 'error',
+					'solid/no-store-mutation-outside-setter': 'error',
+					'solid/no-write-in-pure-computation': 'error',
+					'solid/no-boolean-enumerated-attribute': 'error',
+					'solid/no-accessor-as-prop': 'error',
+					'solid/validate-jsx-nesting': 'error',
+					'solid/no-unused-signal': 'warn'
 				},
 				jsPlugins: ['eslint-plugin-solid']
 			}
