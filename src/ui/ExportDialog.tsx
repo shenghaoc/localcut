@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, Show, untrack } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 import { Popover } from './components/popover';
 import { Copy, Download, ListPlus, Save } from '@lucide/solid';
 import { Button, buttonVariants } from './components/button';
@@ -162,64 +162,73 @@ export function ExportDialog(props: ExportDialogProps) {
 		return resolvePlatformPresetCodec(preset, probe);
 	});
 
-	createEffect(() => {
-		if (props.exporting || props.error || props.lastResult || props.warnings.length > 0)
-			setOpen(true);
-	});
-
-	createEffect(() => {
-		if (!open()) return;
-		props.onProbe();
-	});
-
-	createEffect(() => {
-		const incoming = props.initialSettings;
-		if (!incoming) return;
-		setSettings(incoming);
-		if (incoming.range) {
-			setUseRange(true);
-			setRangeMode('range');
-			setRangeStart(incoming.range.startS);
-			setRangeEnd(incoming.range.endS);
-		} else {
-			setUseRange(false);
-			setRangeMode('full');
-			setRangeStart(0);
-			setRangeEnd(untrack(() => props.timelineDuration));
+	createEffect(
+		() => Boolean(props.exporting || props.error || props.lastResult || props.warnings.length > 0),
+		(active) => {
+			if (active) setOpen(true);
 		}
+	);
+
+	createEffect(open, (isOpen) => {
+		if (isOpen) props.onProbe();
 	});
 
-	createEffect(() => {
-		const supported = effectiveSupportedCodecs();
+	// The effect phase is untracked, so reading the duration here does not
+	// subscribe to it.
+	createEffect(
+		() => props.initialSettings,
+		(incoming) => {
+			if (!incoming) return;
+			setSettings(incoming);
+			if (incoming.range) {
+				setUseRange(true);
+				setRangeMode('range');
+				setRangeStart(incoming.range.startS);
+				setRangeEnd(incoming.range.endS);
+			} else {
+				setUseRange(false);
+				setRangeMode('full');
+				setRangeStart(0);
+				setRangeEnd(props.timelineDuration);
+			}
+		}
+	);
+
+	// Check the codec inside the functional setter: it sees settings written
+	// earlier in the same flush (e.g. by the initialSettings effect above), while
+	// a plain `settings()` read would still return the previous value.
+	createEffect(effectiveSupportedCodecs, (supported) => {
 		if (supported.length === 0) return;
-		const current = untrack(settings);
-		if (
-			supported.some(
-				(entry) => entry.codec === current.codec && entry.container === current.container
-			)
-		) {
-			return;
-		}
-		const fallback = supported[0]!;
-		setSettings((existing) => ({
-			...existing,
-			codec: fallback.codec,
-			container: fallback.container
-		}));
-		setSelectedPresetId(null);
+		let fellBack = false;
+		setSettings((existing) => {
+			if (
+				supported.some(
+					(entry) => entry.codec === existing.codec && entry.container === existing.container
+				)
+			) {
+				return existing;
+			}
+			const fallback = supported[0]!;
+			fellBack = true;
+			return { ...existing, codec: fallback.codec, container: fallback.container };
+		});
+		if (fellBack) setSelectedPresetId(null);
 	});
 
-	createEffect(() => {
-		const duration = props.timelineDuration;
-		if (duration > 0 && rangeEnd() <= 0) {
-			setRangeEnd(duration);
+	createEffect(
+		() => [props.timelineDuration, rangeEnd()] as const,
+		([duration]) => {
+			if (duration <= 0) return;
+			setRangeEnd((end) => (end <= 0 ? duration : end));
 		}
-	});
+	);
 
-	createEffect(() => {
-		if (props.interpolationExportAvailable || !settings().interpolation) return;
-		setSettings((current) => ({ ...current, interpolation: undefined }));
-	});
+	createEffect(
+		() => !props.interpolationExportAvailable && Boolean(settings().interpolation),
+		(unavailable) => {
+			if (unavailable) setSettings((current) => ({ ...current, interpolation: undefined }));
+		}
+	);
 
 	const handleOpenChange = (next: boolean) => {
 		if (!next && props.exporting) return;
