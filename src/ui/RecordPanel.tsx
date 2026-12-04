@@ -1,4 +1,13 @@
-import { createEffect, createMemo, createSignal, For, onCleanup, onSettled, Show } from 'solid-js';
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	onCleanup,
+	onSettled,
+	Show,
+	untrack
+} from 'solid-js';
 import { render } from '@solidjs/web';
 import {
 	Camera,
@@ -284,13 +293,14 @@ export function RecordPanel(props: RecordPanelProps) {
 				startPauseTimer();
 			}
 			if (previousStatusState === 'paused' && state !== 'paused') {
-				const startedAt = pausedStartedAtMs();
-				if (startedAt !== null) {
-					setAccumulatedPausedUs(
-						(current) => current + Math.max(0, Math.round((now - startedAt) * 1000))
-					);
-				}
-				setPausedStartedAtMs(null);
+				// Read the pause start through the functional setter: effect
+				// callbacks must not read signals directly.
+				let pauseSpanUs = 0;
+				setPausedStartedAtMs((startedAt) => {
+					if (startedAt !== null) pauseSpanUs = Math.max(0, Math.round((now - startedAt) * 1000));
+					return null;
+				});
+				if (pauseSpanUs > 0) setAccumulatedPausedUs((current) => current + pauseSpanUs);
 				stopPauseTimer();
 			}
 			if (state === 'idle') {
@@ -302,14 +312,17 @@ export function RecordPanel(props: RecordPanelProps) {
 		}
 	);
 
-	// Effect callbacks are untracked, so resetLocalSources() reading `sources()`
-	// no longer needs untrack() to stay out of the dependencies.
+	// The effects below fire imperative actions that are shared with click
+	// handlers (reset sources, start recording, open the PiP strip). Each action
+	// reads the current state once, as a handler would, so the call is wrapped in
+	// untrack() to mark those reads as deliberate one-shot snapshots inside the
+	// effect callback.
 	createEffect(
 		() => props.landedSessionId,
 		(landedSessionId) => {
 			if (!landedSessionId) return;
 			cleanupSessionUi();
-			resetLocalSources();
+			untrack(resetLocalSources);
 		}
 	);
 
@@ -320,7 +333,7 @@ export function RecordPanel(props: RecordPanelProps) {
 			currentRetakeClipId = retakeId;
 			autoRetakeStartedFor = null;
 			if (retakeId) {
-				resetLocalSources();
+				untrack(resetLocalSources);
 				setMessage('Retake armed. Add matching fresh sources to start.');
 			}
 		}
@@ -331,7 +344,7 @@ export function RecordPanel(props: RecordPanelProps) {
 		([retakeId, startable]) => {
 			if (!retakeId || autoRetakeStartedFor === retakeId || !startable) return;
 			autoRetakeStartedFor = retakeId;
-			startRequested();
+			untrack(startRequested);
 		}
 	);
 
@@ -339,7 +352,7 @@ export function RecordPanel(props: RecordPanelProps) {
 		() => [sessionState(), documentPipActive()] as const,
 		([state, pipActive]) => {
 			if (state === 'recording' && !pipActive) {
-				void openDocumentPip();
+				untrack(() => void openDocumentPip());
 			}
 			// Stop the main-thread readers the moment the session begins stopping — including
 			// a worker-initiated auto-stop (overrun / source failure), which never routes

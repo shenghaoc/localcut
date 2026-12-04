@@ -79,13 +79,21 @@ describe('review comment regression guards', () => {
 	});
 
 	it('keeps capability probing separate from canvas initialization', () => {
-		expect(appSource).toContain('const probe = await probeCapabilitiesV2();');
-		expect(appSource).toContain('async function initializePendingCanvas()');
-		expect(appSource).toContain('await initializePendingCanvas();');
+		expect(appSource).toContain('probe = await probeCapabilitiesV2();');
+		// Solid 2 stages signal writes, so the probe is passed explicitly rather
+		// than read back from capabilityProbeV2() in the same synchronous turn.
+		expect(appSource).toContain(
+			'async function initializePendingCanvas(probe: CapabilityProbeResult)'
+		);
 		expect(appSource).toContain('Capability detection failed');
 		expect(appSource).toContain('Canvas initialization failed');
 		expect(appSource).toContain('handleInitError');
 		expect(appSource).not.toContain('let probe;');
+		// Canvas init runs after the probe's catch, so each failure reports separately.
+		const probeFailure = appSource.indexOf("'Capability detection failed'");
+		const initCall = appSource.indexOf('await initializePendingCanvas(probe);');
+		expect(initCall).toBeGreaterThan(probeFailure);
+		expect(probeFailure).toBeGreaterThan(appSource.indexOf('probe = await probeCapabilitiesV2();'));
 	});
 
 	it('does not announce passive latency metrics as live regions', () => {
@@ -124,7 +132,7 @@ describe('review comment regression guards', () => {
 	});
 
 	it('uses Solid Show for audio insert conditional rendering', () => {
-		expect(audioInsertRowSource).toContain('Show, type JSX');
+		expect(audioInsertRowSource).toMatch(/import \{[^}]*\bShow\b[^}]*\} from 'solid-js'/);
 		expect(audioInsertRowSource).toContain('<Show when={props.bypass}');
 		expect(audioInsertRowSource).toContain('<Show when={expanded()}>');
 		expect(audioInsertRowSource).toContain('const bypassActionLabel = () =>');

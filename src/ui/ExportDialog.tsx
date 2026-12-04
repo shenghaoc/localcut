@@ -117,7 +117,12 @@ export function ExportDialog(props: ExportDialogProps) {
 	const [settings, setSettings] = createSignal<ExportSettings>(defaultSettings('quality'));
 	const [useRange, setUseRange] = createSignal(false);
 	const [rangeStart, setRangeStart] = createSignal(0);
-	const [rangeEnd, setRangeEnd] = createSignal(0);
+	const [rangeEndInput, setRangeEnd] = createSignal(0);
+	// An out point of 0 (or less) means "to the end of the timeline". Normalize
+	// at read time so it follows the duration until the user sets one, instead
+	// of an effect writing the duration back into the signal.
+	const rangeEnd = () =>
+		rangeEndInput() > 0 ? rangeEndInput() : Math.max(0, props.timelineDuration);
 	const [rangeMode, setRangeMode] = createSignal<'full' | 'range' | 'markers'>('full');
 	const [selectedPresetId, setSelectedPresetId] = createSignal<string | null>(null);
 	const [savingPreset, setSavingPreset] = createSignal(false);
@@ -173,8 +178,7 @@ export function ExportDialog(props: ExportDialogProps) {
 		if (isOpen) props.onProbe();
 	});
 
-	// The effect phase is untracked, so reading the duration here does not
-	// subscribe to it.
+	// A full-range seed writes 0, which `rangeEnd()` reads as the timeline end.
 	createEffect(
 		() => props.initialSettings,
 		(incoming) => {
@@ -189,7 +193,7 @@ export function ExportDialog(props: ExportDialogProps) {
 				setUseRange(false);
 				setRangeMode('full');
 				setRangeStart(0);
-				setRangeEnd(props.timelineDuration);
+				setRangeEnd(0);
 			}
 		}
 	);
@@ -214,14 +218,6 @@ export function ExportDialog(props: ExportDialogProps) {
 		});
 		if (fellBack) setSelectedPresetId(null);
 	});
-
-	createEffect(
-		() => [props.timelineDuration, rangeEnd()] as const,
-		([duration]) => {
-			if (duration <= 0) return;
-			setRangeEnd((end) => (end <= 0 ? duration : end));
-		}
-	);
 
 	createEffect(
 		() => !props.interpolationExportAvailable && Boolean(settings().interpolation),
@@ -377,11 +373,12 @@ export function ExportDialog(props: ExportDialogProps) {
 							}}
 						>
 							<option value="">Custom</option>
-							<For each={props.presets}>
+							{/* Keyed by id: App rebuilds the preset objects on every update. */}
+							<For each={props.presets} keyed={(preset) => preset.id}>
 								{(preset) => (
-									<option value={preset.id}>
-										{preset.name}
-										{preset.builtIn ? '' : ' *'}
+									<option value={preset().id}>
+										{preset().name}
+										{preset().builtIn ? '' : ' *'}
 									</option>
 								)}
 							</For>

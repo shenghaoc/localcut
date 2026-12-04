@@ -387,7 +387,7 @@ export function Toolbar(props: ToolbarProps) {
 						title={props.metadata?.fileName ?? 'Drop or import a file to get started'}
 					>
 						<Show when={props.metadata} fallback="Drop or import a file to get started">
-							{(meta) => meta().fileName}
+							{(meta) => <>{meta().fileName}</>}
 						</Show>
 					</span>
 					<span class="source-format">{sourceFormatLabel()}</span>

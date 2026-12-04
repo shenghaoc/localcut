@@ -471,7 +471,6 @@ export function App() {
 	const [coverTitleClipId, setCoverTitleClipId] = createSignal('');
 	const [coverThumbnailUrl, setCoverThumbnailUrl] = createSignal<string | null>(null);
 	const [coverThumbnailError, setCoverThumbnailError] = createSignal<string | null>(null);
-	const [_coverExportError, setCoverExportError] = createSignal<string | null>(null);
 	const projectOutputSize = createMemo(() => aspectOutputSize(projectAspect()));
 	const previewAspectStyle = createMemo(() => {
 		const { width, height } = projectOutputSize();
@@ -1023,9 +1022,10 @@ export function App() {
 		return phase === 'connecting' || phase === 'live' || phase === 'reconnecting';
 	});
 
-	// The denoiser status is read in the (untracked) effect phase: a status change
-	// alone does not need a reconfigure, and tracking it would retry a failed WASM
-	// load in a loop (failure sets 'unavailable', the rerun sets 'loading' again).
+	// The denoiser status is not a dependency: a status change alone does not need
+	// a reconfigure, and tracking it would retry a failed WASM load in a loop
+	// (failure sets 'unavailable', the rerun sets 'loading' again). The effect
+	// reads it only through a functional setter.
 	createEffect(
 		() => ({
 			meterBuffer: meterSab(),
@@ -1054,10 +1054,9 @@ export function App() {
 				setVoiceCleanupDenoiserStatus((status) => (status === 'unavailable' ? status : 'idle'));
 				return;
 			}
-			if (voiceCleanupDenoiserStatus() !== 'ready') {
-				setVoiceCleanupDenoiserStatus('loading');
-				setVoiceCleanupDenoiserUnavailableReason('');
-			}
+			setVoiceCleanupDenoiserStatus((status) => (status === 'ready' ? status : 'loading'));
+			// 'ready' already cleared the reason, so this is a no-op in that case.
+			setVoiceCleanupDenoiserUnavailableReason('');
 			void loadVoiceCleanupWasm().then(
 				// oxlint-disable-next-line solid/reactivity -- async load resolve; the guarded re-check of current state is intentional
 				(wasmBytes) => {
@@ -1133,7 +1132,10 @@ export function App() {
 	const [cleanupState, setCleanupState] = createSignal<CleanupControllerState>(
 		cleanupController.getState()
 	);
-	cleanupController.subscribe(setCleanupState);
+	// subscribe() emits the current state at once. Solid 2 forbids writes in
+	// the component body, so subscribe after the first render; the signal is
+	// already seeded from getState(). The returned unsubscribe is the cleanup.
+	onSettled(() => cleanupController.subscribe(setCleanupState));
 
 	// Phase 31: matte status comes from the pipeline worker — the matte engine
 	// lives there (per-frame zero-copy inference on the compositor's device);
@@ -1205,7 +1207,7 @@ export function App() {
 		}
 	});
 	const [asrState, setAsrState] = createSignal<AsrControllerState>(asrController.getState());
-	asrController.subscribe(setAsrState);
+	onSettled(() => asrController.subscribe(setAsrState));
 
 	// ── Phase 40: On-Device Language Tools ──
 	const translationController = new TranslationController({
@@ -1245,7 +1247,7 @@ export function App() {
 	const [translationState, setTranslationState] = createSignal<TranslationControllerState>(
 		translationController.getState()
 	);
-	translationController.subscribe(setTranslationState);
+	onSettled(() => translationController.subscribe(setTranslationState));
 
 	const draftController = new DraftController({
 		onError: (message) => {
@@ -1265,7 +1267,7 @@ export function App() {
 	const [draftState, setDraftState] = createSignal<DraftControllerState>(
 		draftController.getState()
 	);
-	draftController.subscribe(setDraftState);
+	onSettled(() => draftController.subscribe(setDraftState));
 
 	/**
 	 * Phase 40: probe Chrome's built-in AI on the main thread (the Prompt API is
@@ -1344,7 +1346,7 @@ export function App() {
 	const [reframeState, setReframeState] = createSignal<ReframeControllerState>(
 		reframeController.getState()
 	);
-	reframeController.subscribe(setReframeState);
+	onSettled(() => reframeController.subscribe(setReframeState));
 
 	// Pending get-source-file round-trips to the pipeline worker, resolved in
 	// handleState when the `source-file` / `source-file-error` message arrives.
@@ -3119,7 +3121,6 @@ export function App() {
 				}
 				break;
 			case 'cover-export-warning':
-				setCoverExportError(msg.error);
 				setStatusLine(msg.error);
 				break;
 		}
@@ -3223,9 +3224,14 @@ export function App() {
 		setPreviewKey((k) => k + 1);
 	}
 
-	async function sendInit(canvas: OffscreenCanvas) {
+	// `probe` is passed explicitly by the capability-probe path: it calls this
+	// right after setCapabilityProbeV2(), and Solid 2 stages that write, so
+	// reading the signal here would still return null.
+	async function sendInit(
+		canvas: OffscreenCanvas,
+		probe: CapabilityProbeResult | null = capabilityProbeV2()
+	) {
 		if (initSent) return;
-		const probe = capabilityProbeV2();
 		if (!probe) {
 			pendingInitCanvas = canvas;
 			return;
@@ -3286,11 +3292,11 @@ export function App() {
 		setRuntimeIssue(issueMsg);
 	}
 
-	async function initializePendingCanvas(): Promise<void> {
+	async function initializePendingCanvas(probe: CapabilityProbeResult): Promise<void> {
 		if (!pendingInitCanvas) return;
 		const canvas = pendingInitCanvas;
 		try {
-			await sendInit(canvas);
+			await sendInit(canvas, probe);
 			pendingInitCanvas = null;
 		} catch (error) {
 			handleInitError(
@@ -3981,8 +3987,9 @@ export function App() {
 
 	onSettled(() => {
 		void (async () => {
+			let probe: CapabilityProbeResult;
 			try {
-				const probe = await probeCapabilitiesV2();
+				probe = await probeCapabilitiesV2();
 				setCapabilityProbeV2(probe);
 				setExportCodecs([...exportConstraintsForProbe(probe)]);
 				cleanupController.setCleanupProbe(probe.cleanup ?? null);
@@ -4036,7 +4043,7 @@ export function App() {
 				return;
 			}
 
-			await initializePendingCanvas();
+			await initializePendingCanvas(probe);
 		})();
 
 		// Phase 39: Fetch platform safe-zone data.
