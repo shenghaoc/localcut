@@ -13,8 +13,13 @@
 Follow the [`solid-patterns`](../skills/solid-patterns/) skill. Key style points:
 
 - **Signals at the leaf** — derive computed values with `createMemo`; avoid threading signals through many components manually.
+- **Split effects** — `createEffect(compute, effect)`. The compute reads tracked state and returns a value; the effect does the side effect with that value and returns its cleanup. Effects do not dedupe: put a memo in front when only a change should fire. `onCleanup` inside an effect callback never runs.
+- **No writes in owned scopes** — component bodies, memos and effect computes must not write signals (dev throws `REACTIVE_WRITE_IN_OWNED_SCOPE`). Derive the value instead: `createMemo`, or a function-form `createSignal` for local state that follows props but accepts local edits. Write from event handlers, effect callbacks or `onSettled`.
+- **Write staging** — setters apply at the microtask flush, so a read right after a write returns the old value. Pass the new value along, or decide inside a functional setter. Use `flush()` only at a true imperative boundary, with a comment saying why.
+- **`onSettled`** replaces `onMount`; it may return a cleanup.
 - **`<Show keyed>`** when narrowing nullable props (prevents stale closure access).
-- **`onCleanup`** for every rAF loop, worker reference, and `window` event listener registered in a component.
+- **Key snapshot lists** — `<For keyed={(item) => item.id}>` for lists of worker-snapshot objects, which are rebuilt on every update.
+- **Cleanup** for every rAF loop, worker reference, and `window` event listener: `onCleanup` in a component body, or the cleanup returned from an effect callback or `onSettled`.
 - No inline `style` objects with computed values unless driven by a fine-grained signal; use CSS custom properties for dynamic values where possible.
 
 ## Engine Modules (worker thread)

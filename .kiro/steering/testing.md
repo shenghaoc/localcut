@@ -10,6 +10,7 @@ fileMatchPattern: ["**/*.test.ts", "src/engine/**"]
 - **Runner**: Vitest in Node environment (see `vitest.config.ts` / `package.json`).
 - **Location**: co-located with source — `src/engine/foo.test.ts` alongside `src/engine/foo.ts`.
 - **Scope**: engine modules and UI logic. SolidJS component behaviour is validated via Vitest Browser Mode (`src/**/*.browser.test.tsx`, `vp run test:browser`), which renders components in a real Chromium browser.
+- **Browser tests and write staging**: `render` comes from `@solidjs/web`; keep its dispose handle. Solid 2 applies signal writes at the microtask flush, so call `flush()` from `solid-js` before asserting after a setter, focus change or dispatched event, or `await` a user event.
 
 ## What to Test
 
