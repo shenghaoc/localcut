@@ -19,7 +19,7 @@ Dark, professional-tool look — not a consumer social app.
 
 - Preview canvas is dominant in the workspace grid.
 - Timeline sits below preview; inspector is a fixed-width right rail.
-- Ark UI supplies accessible menu/tab/popover primitives; timeline, clips, scrubhead, and waveforms remain bespoke.
+- In-house unstyled primitives in `src/ui/components/` (popover, tabs, toggle-group, menu — native Popover API + CSS anchor positioning) supply accessible chrome; timeline, clips, scrubhead, and waveforms remain bespoke.
 
 ## Typography
 

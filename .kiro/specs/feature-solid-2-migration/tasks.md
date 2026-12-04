@@ -1,28 +1,31 @@
 # Tasks: Solid 2.0 Migration
 
-> Status: **Planned.** Owner decision on design §0 (replace Ark vs defer) is
-> the first gate. Each phase is a separate PR that leaves `vp run check` green.
+> Status: **In progress.** Owner chose Option A (replace Ark). Each phase is a
+> separate PR that leaves `vp run check` green.
 
 ## T0 — Gates
 
-- [ ] **T0.1** Owner confirms Option A (replace Ark UI) from design §0.
-- [ ] **T0.2** Confirm `@voidzero-dev/vite-plus-core@1.1.0` satisfies `@solidjs/vite-plugin@3` peers (`vite ^8 || ^9`, `@babel/core`, `@solidjs/babel-plugin`). If not, stop and report.
-- [ ] **T0.3** Record baseline: node test count, browser test count, `vp build` bundle sizes.
+- [x] **T0.1** Owner confirms Option A (replace Ark UI) from design §0.
+- [x] **T0.2** Confirm `@voidzero-dev/vite-plus-core@1.1.0` satisfies `@solidjs/vite-plugin@3` peers (`vite ^8 || ^9`, `@babel/core`, `@solidjs/babel-plugin`). If not, stop and report.
+  - Satisfied. vite-plus-core 1.1.0 bundles Vite 8.3.3 (`bundledVersions.vite`, `import('vite').version`). All 12 Vite exports the plugin imports exist. The alias's own `1.1.0` version string is already covered by the existing `peerDependencyRules.allowAny: [vite]` (same as `@tailwindcss/vite` and `vite-plugin-pwa`); no new override. `@babel/core` and `@solidjs/babel-plugin` are optional peers, loaded only for the plugin's `babel` option; the default path uses `@solidjs/compiler`, which ships prebuilt binaries as optional dependencies (no postinstall, so `allowBuilds` is unchanged).
+- [x] **T0.3** Record baseline: node test count, browser test count, `vp build` bundle sizes.
+  - Baseline at `3b87329`: node 225 files / 2508 tests; browser 16 files / 52 passed + 5 skipped (57); `index-*.js` 921.68 kB (277.80 kB gzip); `index-*.css` 189.72 kB (30.29 kB gzip).
 
 ## Phase 1 — Exit Ark UI (still on Solid 1.9)
 
-- [ ] **T1.1** `src/ui/components/popover.tsx` — native `popover` + CSS anchor positioning; controlled `open`/`onOpenChange`; `modal`; focus restore; `CloseTrigger`.
-- [ ] **T1.2** `src/ui/components/tabs.tsx` — WAI-ARIA tabs, controlled value, roving tabindex.
-- [ ] **T1.3** `src/ui/components/toggle-group.tsx` — single/multiple, `aria-pressed`, roving focus.
-- [ ] **T1.4** `src/ui/components/menu.tsx` — menu-button pattern, `onSelect` closes.
-- [ ] **T1.5** Browser tests for T1.1–T1.4 (keyboard, focus restore, controlled state, outside dismiss).
-- [ ] **T1.6** Migrate popovers: `ExportDialog`, `BundleDialog`, `InterchangeMenu`, `MediaBin`, `Toolbar` (command search). Remove the now-redundant `<Portal>` wrappers.
-- [ ] **T1.7** Migrate `App.tsx` side-rail Tabs; keep `activeSideRailTab` app-owned; verify programmatic switches.
-- [ ] **T1.8** Migrate ToggleGroups in `Toolbar.tsx` and `Timeline.tsx`.
-- [ ] **T1.9** Migrate application `Menu` in `Toolbar.tsx`.
-- [ ] **T1.10** Port Ark `data-scope`/`data-part` selectors in `src/global.css` to the new attributes; no visual diff.
-- [ ] **T1.11** Rewrite `src/__browser__/SideRailTabs.browser.test.tsx`.
-- [ ] **T1.12** Remove `@ark-ui/solid`; add a superseded note to `.kiro/specs/editor-kit-ark-ui/`.
+- [x] **T1.1** `src/ui/components/popover.tsx` — native `popover` + CSS anchor positioning; controlled `open`/`onOpenChange`; `modal`; focus restore; `CloseTrigger`.
+- [x] **T1.2** `src/ui/components/tabs.tsx` — WAI-ARIA tabs, controlled value, roving tabindex.
+- [x] **T1.3** `src/ui/components/toggle-group.tsx` — single/multiple, `aria-pressed`, roving focus.
+- [x] **T1.4** `src/ui/components/menu.tsx` — menu-button pattern, `onSelect` closes.
+- [x] **T1.5** Browser tests for T1.1–T1.4 (keyboard, focus restore, controlled state, outside dismiss).
+- [x] **T1.6** Migrate popovers: `ExportDialog`, `BundleDialog`, `InterchangeMenu`, `MediaBin`, `Toolbar` (command search). Remove the now-redundant `<Portal>` wrappers.
+- [x] **T1.7** Migrate `App.tsx` side-rail Tabs; keep `activeSideRailTab` app-owned; verify programmatic switches.
+- [x] **T1.8** Migrate ToggleGroups in `Toolbar.tsx` and `Timeline.tsx`.
+- [x] **T1.9** Migrate application `Menu` in `Toolbar.tsx`.
+- [x] **T1.10** Port Ark `data-scope`/`data-part` selectors in `src/global.css` to the new attributes; no visual diff.
+  - `global.css` had no `data-scope`/`data-part` selectors. The primitives emit the attributes the CSS already used (`data-state`, `data-selected`, `data-highlighted`, `data-disabled`). New `:where(.ui-popover)` rules replace the portal: they reset inherited text properties and set anchor placement. Dead popover `z-index` rules and `.media-info-popover { position: relative }` are removed (top layer). Computed styles and child geometry of the Export, file-details, menu and command-palette surfaces were compared against `main` in Chromium and match. Two intentional differences: keyboard-highlighted menu items now take real focus and show the existing hover ring, and opening a popover no longer adds document scrollbars (Ark's portal did, which shifted the toolbar 8px).
+- [x] **T1.11** Rewrite `src/__browser__/SideRailTabs.browser.test.tsx`.
+- [x] **T1.12** Remove `@ark-ui/solid`; add a superseded note to `.kiro/specs/editor-kit-ark-ui/`.
 
 ## Phase 2 — Toolchain + mechanical rewrite
 
