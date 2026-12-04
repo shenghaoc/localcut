@@ -142,8 +142,7 @@ export default function ScopePanel(props: ScopePanelProps) {
 
 	return (
 		<section
-			class="scope-panel"
-			classList={{ 'scope-panel--collapsed': props.collapsed() }}
+			class={['scope-panel', { 'scope-panel--collapsed': props.collapsed() }]}
 			role="region"
 			aria-label="Video scopes"
 		>
@@ -151,7 +150,7 @@ export default function ScopePanel(props: ScopePanelProps) {
 				<button
 					class="scope-panel__toggle"
 					onClick={() => props.setCollapsed(!props.collapsed())}
-					aria-expanded={!props.collapsed()}
+					aria-expanded={!props.collapsed() ? 'true' : 'false'}
 					aria-controls={!props.collapsed() ? 'scope-panel-grid' : undefined}
 				>
 					Scopes <span class="text-xs text-muted-foreground font-normal">(Experimental)</span>{' '}
@@ -223,7 +222,7 @@ interface ScopeViewProps {
 
 function ScopeView(props: ScopeViewProps) {
 	return (
-		<div class="scope-view" classList={{ 'scope-view--fullscreen': props.fullscreen }}>
+		<div class={['scope-view', { 'scope-view--fullscreen': props.fullscreen }]}>
 			<div class="scope-view__header">
 				<span class="scope-view__label">{props.label}</span>
 				<button

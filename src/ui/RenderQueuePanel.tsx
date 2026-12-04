@@ -1,5 +1,5 @@
 import { createMemo, For, Show } from 'solid-js';
-import { Play, X, RotateCcw, Trash2, Square } from 'lucide-solid';
+import { Play, X, RotateCcw, Trash2, Square } from '@lucide/solid';
 import { Button } from './components/button';
 import type { RenderQueueState, RenderQueueJob } from '../protocol';
 import { jobRangeLabel } from '../engine/render-queue';

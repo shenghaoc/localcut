@@ -1,4 +1,4 @@
-import { Pause, Play, Square } from 'lucide-solid';
+import { Pause, Play, Square } from '@lucide/solid';
 import { Show } from 'solid-js';
 
 export type RecorderStripSession = 'idle' | 'recording' | 'paused' | 'stopping';

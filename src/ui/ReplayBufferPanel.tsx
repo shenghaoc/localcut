@@ -1,5 +1,5 @@
 import { createSignal, Show } from 'solid-js';
-import { Circle, Save, Video, VideoOff, Clock } from 'lucide-solid';
+import { Circle, Save, Video, VideoOff, Clock } from '@lucide/solid';
 import { Button } from './components/button';
 import type { CaptureSessionState, RingBufferState } from '../protocol';
 
@@ -42,7 +42,7 @@ export function ReplayBufferPanel(props: ReplayBufferPanelProps) {
 				class="collapse-header"
 				type="button"
 				onClick={() => setExpanded(!expanded())}
-				aria-expanded={expanded()}
+				aria-expanded={expanded() ? 'true' : 'false'}
 				aria-controls={expanded() ? 'replay-buffer-body' : undefined}
 			>
 				<span class="panel-title">Replay Buffer</span>

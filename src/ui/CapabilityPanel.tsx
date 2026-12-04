@@ -1,5 +1,5 @@
 import { For, Show, createEffect } from 'solid-js';
-import { CheckCircle2, CircleAlert, X } from 'lucide-solid';
+import { CheckCircle2, CircleAlert, X } from '@lucide/solid';
 import type { CapabilityFeatureInfo, CapabilityTier } from './capabilities';
 import type { CapabilityProbeResult } from '../protocol';
 import { Button } from './components/button';
@@ -37,7 +37,7 @@ export function CapabilityPanel(props: CapabilityPanelProps) {
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="capability-panel-title"
-				tabIndex={-1}
+				tabindex={-1}
 				onKeyDown={(e) => {
 					if (e.key === 'Escape') {
 						props.onClose();

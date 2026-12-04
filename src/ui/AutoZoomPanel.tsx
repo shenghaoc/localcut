@@ -4,7 +4,7 @@
  *  lets the user apply or skip each proposal.
  */
 
-import { createSignal, createEffect, Show, Index } from 'solid-js';
+import { createSignal, createEffect, For, Show } from 'solid-js';
 import {
 	clusterEvents,
 	applyProposal,
@@ -259,7 +259,7 @@ export function AutoZoomPanel(props: AutoZoomPanelProps) {
 					</button>
 
 					<div class="proposal-list">
-						<Index each={proposals()}>
+						<For each={proposals()} keyed={false}>
 							{(proposal, index) => (
 								<div class={`proposal-item proposal-item--${proposal().status}`}>
 									<span class="proposal-time">{formatTime(proposal().cluster.startUs)}</span>
@@ -283,7 +283,7 @@ export function AutoZoomPanel(props: AutoZoomPanelProps) {
 									<button
 										type="button"
 										onClick={() => handleSkip(proposal())}
-										aria-pressed={proposal().status === 'skipped'}
+										aria-pressed={proposal().status === 'skipped' ? 'true' : 'false'}
 										aria-label={
 											proposal().status === 'skipped'
 												? `Unskip proposal ${index + 1}`
@@ -294,7 +294,7 @@ export function AutoZoomPanel(props: AutoZoomPanelProps) {
 									</button>
 								</div>
 							)}
-						</Index>
+						</For>
 					</div>
 				</Show>
 

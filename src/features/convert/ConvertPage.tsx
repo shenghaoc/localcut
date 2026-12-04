@@ -1,5 +1,4 @@
-import { For, Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
-import { createStore } from 'solid-js/store';
+import { For, Show, createMemo, createSignal, createStore, onCleanup, onSettled } from 'solid-js';
 import {
 	ArrowLeft,
 	Download,
@@ -13,7 +12,7 @@ import {
 	CheckCircle2,
 	Upload,
 	X
-} from 'lucide-solid';
+} from '@lucide/solid';
 import { Button } from '../../ui/components/button';
 import { formatBytes, formatClock } from '../../lib/format';
 import { isAbortError } from '../../lib/abort-error';
@@ -105,7 +104,10 @@ export function ConvertPage(props: ConvertPageProps) {
 	const originalTitle = typeof document !== 'undefined' ? document.title : '';
 
 	const updateJob = (id: string, patch: Partial<ConvertJob>) => {
-		setJobs((job) => job.id === id, patch);
+		setJobs((draft) => {
+			const job = draft.find((j) => j.id === id);
+			if (job) Object.assign(job, patch);
+		});
 	};
 
 	const readyCount = createMemo(() => jobs.filter((j) => j.status === 'ready').length);
@@ -116,10 +118,25 @@ export function ConvertPage(props: ConvertPageProps) {
 	/** Runs queued jobs one at a time (only one encoder pipeline active). */
 	const pump = () => {
 		if (!port) return;
-		if (jobs.some((j) => j.status === 'converting')) return;
-		const next = jobs.find((j) => j.status === 'queued');
+		// Decide inside the draft setter: callers update a job's status just before
+		// pumping, and store reads only see that write after the microtask flush,
+		// while the draft already includes it.
+		let next: Pick<ConvertJob, 'id' | 'file' | 'formatId' | 'quality'> | undefined;
+		setJobs((draft) => {
+			if (draft.some((j) => j.status === 'converting')) return;
+			const queued = draft.find((j) => j.status === 'queued');
+			if (!queued) return;
+			queued.status = 'converting';
+			queued.fraction = 0;
+			queued.error = null;
+			next = {
+				id: queued.id,
+				file: queued.file,
+				formatId: queued.formatId,
+				quality: queued.quality
+			};
+		});
 		if (!next) return;
-		updateJob(next.id, { status: 'converting', fraction: 0, error: null });
 		port.send({
 			type: 'convert-start',
 			jobId: next.id,
@@ -193,7 +210,9 @@ export function ConvertPage(props: ConvertPageProps) {
 			result: null,
 			output: null
 		}));
-		setJobs((list) => [...list, ...added]);
+		setJobs((draft) => {
+			draft.push(...added);
+		});
 		for (const job of added) {
 			port.send({ type: 'convert-probe', jobId: job.id, file: job.file });
 		}
@@ -226,7 +245,13 @@ export function ConvertPage(props: ConvertPageProps) {
 	};
 
 	const convertAll = () => {
-		setJobs((j) => j.status === 'ready', { status: 'queued', error: null });
+		setJobs((draft) => {
+			for (const job of draft) {
+				if (job.status !== 'ready') continue;
+				job.status = 'queued';
+				job.error = null;
+			}
+		});
 		pump();
 	};
 
@@ -242,7 +267,7 @@ export function ConvertPage(props: ConvertPageProps) {
 
 	const removeJob = (id: string) => {
 		cancelJob(id);
-		setJobs((list) => list.filter((j) => j.id !== id));
+		setJobs((draft) => draft.filter((j) => j.id !== id));
 	};
 
 	const saveJob = async (job: ConvertJob) => {
@@ -281,9 +306,14 @@ export function ConvertPage(props: ConvertPageProps) {
 		currentPort = spawnConvertWorker(handleState, (message) => {
 			if (port !== currentPort || currentPort === null) return;
 			setWorkerError(message);
-			setJobs((j) => j.status === 'converting' || j.status === 'queued' || j.status === 'probing', {
-				status: 'failed',
-				error: 'Media converter worker crashed.'
+			setJobs((draft) => {
+				for (const job of draft) {
+					if (job.status !== 'converting' && job.status !== 'queued' && job.status !== 'probing') {
+						continue;
+					}
+					job.status = 'failed';
+					job.error = 'Media converter worker crashed.';
+				}
 			});
 			currentPort.terminate();
 			port = null;
@@ -299,7 +329,7 @@ export function ConvertPage(props: ConvertPageProps) {
 		port = currentPort;
 	};
 
-	onMount(() => {
+	onSettled(() => {
 		spawn();
 		pageRef?.focus();
 		if (typeof document !== 'undefined') {
@@ -322,7 +352,7 @@ export function ConvertPage(props: ConvertPageProps) {
 			}}
 			class="convert-page"
 			aria-label="Convert media"
-			tabIndex={-1}
+			tabindex={-1}
 			onKeyDown={(event) => {
 				if (event.key === 'Escape') {
 					event.preventDefault();
@@ -382,8 +412,7 @@ export function ConvertPage(props: ConvertPageProps) {
 
 				<button
 					type="button"
-					class="convert-dropzone"
-					classList={{ 'is-dragging': dragging() }}
+					class={['convert-dropzone', { 'is-dragging': dragging() }]}
 					onClick={() => void pickFiles()}
 					onDragOver={(event) => {
 						event.preventDefault();

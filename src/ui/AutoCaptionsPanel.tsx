@@ -7,7 +7,7 @@
  * and displays model-download and transcription progress.
  */
 import { createEffect, createSignal, For, Show, type Component } from 'solid-js';
-import { X } from 'lucide-solid';
+import { X } from '@lucide/solid';
 import { Button } from './components/button';
 import { ASR_ACCURACY_NOTE, ASR_UNAVAILABLE_MESSAGE } from '../engine/asr/asr-probe';
 import {
@@ -115,7 +115,7 @@ export const AutoCaptionsPanel: Component<AutoCaptionsPanelProps> = (props) => {
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="auto-captions-panel-title"
-				tabIndex={-1}
+				tabindex={-1}
 				onKeyDown={(e) => {
 					if (e.key === 'Escape') props.onClose();
 				}}

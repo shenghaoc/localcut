@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vite-plus/test';
-import { render } from 'solid-js/web';
+import { render } from '@solidjs/web';
 import { ProgramPanel, type ProgramPanelProps } from '../ui/ProgramPanel';
 import type { CapabilityProbeResult, FeatureSupport } from '../protocol';
 

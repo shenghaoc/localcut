@@ -1,6 +1,6 @@
 import { createSignal, For, Show } from 'solid-js';
 import { Popover } from './components/popover';
-import { FileOutput } from 'lucide-solid';
+import { FileOutput } from '@lucide/solid';
 import { Button, buttonVariants } from './components/button';
 import type { InterchangeFormat } from '../protocol';
 

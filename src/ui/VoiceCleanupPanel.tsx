@@ -1,5 +1,5 @@
 import { createEffect, createSignal, Show, For } from 'solid-js';
-import { Mic, BarChart3, Shield, AlertTriangle } from 'lucide-solid';
+import { Mic, BarChart3, Shield, AlertTriangle } from '@lucide/solid';
 import { AudioInsertRow } from './AudioInsertRow';
 import { Button } from './components/button';
 import { RailEmpty } from './RailEmpty';
@@ -147,7 +147,7 @@ export function VoiceCleanupPanel(props: VoiceCleanupPanelProps) {
 				class="collapse-header"
 				type="button"
 				onClick={() => setExpanded(!expanded())}
-				aria-expanded={expanded()}
+				aria-expanded={expanded() ? 'true' : 'false'}
 				aria-controls={expanded() ? 'voice-cleanup-body' : undefined}
 			>
 				<span class="panel-title">Voice Cleanup</span>

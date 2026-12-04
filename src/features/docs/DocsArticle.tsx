@@ -44,7 +44,7 @@ export function DocsArticle(props: DocsArticleProps) {
 			}}
 			class="docs-article"
 			aria-label={props.section.title}
-			tabIndex={-1}
+			tabindex={-1}
 			onClick={handleClick}
 			// Sanitised in renderDocHtml: marked output passes through DOMPurify,
 			// and only bundled repo-authored markdown is rendered.

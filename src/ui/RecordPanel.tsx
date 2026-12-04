@@ -4,11 +4,11 @@ import {
 	createSignal,
 	For,
 	onCleanup,
-	onMount,
+	onSettled,
 	Show,
 	untrack
 } from 'solid-js';
-import { render } from 'solid-js/web';
+import { render } from '@solidjs/web';
 import {
 	Camera,
 	Crop,
@@ -19,7 +19,7 @@ import {
 	Play,
 	RotateCcw,
 	Square
-} from 'lucide-solid';
+} from '@lucide/solid';
 import type {
 	CapabilityProbeResult,
 	CaptureSettingsSnapshot,
@@ -262,7 +262,7 @@ export function RecordPanel(props: RecordPanelProps) {
 		sources().find((source) => source.descriptor.kind === 'screen')
 	);
 
-	onMount(() => {
+	onSettled(() => {
 		void loadCaptureSettings().then((persisted) => {
 			setSettings(persisted);
 			setSettingsReady(true);
@@ -273,7 +273,7 @@ export function RecordPanel(props: RecordPanelProps) {
 			}
 		};
 		window.addEventListener('keydown', keydown);
-		onCleanup(() => window.removeEventListener('keydown', keydown));
+		return () => window.removeEventListener('keydown', keydown);
 	});
 
 	createEffect(() => {
@@ -822,7 +822,7 @@ export function RecordPanel(props: RecordPanelProps) {
 								<button
 									type="button"
 									aria-label={`Webcam ${corner}`}
-									aria-pressed={settings().webcamPreset.corner === corner}
+									aria-pressed={settings().webcamPreset.corner === corner ? 'true' : 'false'}
 									onClick={() => updateWebcamPreset({ corner })}
 								>
 									{label}

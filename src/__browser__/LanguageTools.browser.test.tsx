@@ -6,7 +6,7 @@
  * here we verify the panel itself in real Chromium.
  */
 import { describe, it, expect, afterEach, beforeEach } from 'vite-plus/test';
-import { render } from 'solid-js/web';
+import { render } from '@solidjs/web';
 import { LanguageToolsPanel } from '../ui/LanguageToolsPanel';
 import {
 	TranslationController,

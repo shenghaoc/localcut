@@ -10,7 +10,7 @@ import {
 	Plus,
 	Trash2,
 	X
-} from 'lucide-solid';
+} from '@lucide/solid';
 import { formatClock } from '../lib/format';
 import type { MediaAssetSnapshot } from '../protocol';
 import {
@@ -258,7 +258,7 @@ export function MediaBin(props: MediaBinProps) {
 							return (
 								<li
 									class={`media-bin-item${offline() ? ' is-offline' : ''}${blocked() ? ' is-blocked' : ''}`}
-									draggable={!offline() && !blocked()}
+									draggable={!offline() && !blocked() ? 'true' : 'false'}
 									onDragStart={(event) => {
 										if (offline() || blocked() || !event.dataTransfer) {
 											event.preventDefault();

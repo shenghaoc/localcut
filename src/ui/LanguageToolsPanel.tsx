@@ -7,7 +7,7 @@
  * enhancement — hidden when the APIs are absent.
  */
 import { createEffect, createSignal, For, onCleanup, Show, type Component } from 'solid-js';
-import { X, Copy, Check, Languages, FileText } from 'lucide-solid';
+import { X, Copy, Check, Languages, FileText } from '@lucide/solid';
 import { copyToClipboard } from '../lib/clipboard';
 import { Button } from './components/button';
 import type { TranslationControllerState } from './language-tools/translation-controller';
@@ -141,7 +141,7 @@ export const LanguageToolsPanel: Component<LanguageToolsPanelProps> = (props) =>
 				role={embedded() ? 'region' : 'dialog'}
 				aria-modal={embedded() ? undefined : 'true'}
 				aria-labelledby="language-tools-panel-title"
-				tabIndex={-1}
+				tabindex={-1}
 				onKeyDown={(e) => {
 					if (embedded()) return;
 					if (e.key === 'Escape') props.onClose();

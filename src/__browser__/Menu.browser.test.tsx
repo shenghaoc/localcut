@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { userEvent } from 'vite-plus/test/browser';
-import { render } from 'solid-js/web';
+import { render } from '@solidjs/web';
 import '../global.css';
 import { Menu } from '../ui/components/menu';
 

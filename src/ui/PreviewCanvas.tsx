@@ -1,4 +1,4 @@
-import { onMount } from 'solid-js';
+import { onSettled } from 'solid-js';
 
 interface PreviewCanvasProps {
 	onOffscreenReady: (canvas: OffscreenCanvas) => void;
@@ -10,7 +10,7 @@ interface PreviewCanvasProps {
 export function PreviewCanvas(props: PreviewCanvasProps) {
 	let canvasEl: HTMLCanvasElement | undefined;
 
-	onMount(() => {
+	onSettled(() => {
 		if (!canvasEl) return;
 		props.onCanvasEl?.(canvasEl);
 		const offscreen = canvasEl.transferControlToOffscreen();

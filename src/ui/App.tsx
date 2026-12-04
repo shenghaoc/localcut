@@ -6,12 +6,12 @@ import {
 	For,
 	Show,
 	on,
-	onMount,
+	onSettled,
 	onCleanup
 } from 'solid-js';
 import { Tabs } from './components/tabs';
 import { useRegisterSW } from 'virtual:pwa-register/solid';
-import { ChevronsLeft, ChevronsRight, Link2, RotateCcw, Plus } from 'lucide-solid';
+import { ChevronsLeft, ChevronsRight, Link2, RotateCcw, Plus } from '@lucide/solid';
 import {
 	CLOCK_BUFFER_BYTES,
 	type CapabilityProbeResult,
@@ -3972,7 +3972,7 @@ export function App() {
 		window.dispatchEvent(new CustomEvent('localcut-timeline-zoom', { detail: { direction } }));
 	}
 
-	onMount(() => {
+	onSettled(() => {
 		void (async () => {
 			try {
 				const probe = await probeCapabilitiesV2();
@@ -4116,7 +4116,7 @@ export function App() {
 		window.addEventListener('dragover', onDragOver);
 		window.addEventListener('dragleave', onDragLeave);
 		window.addEventListener('drop', onDrop);
-		onCleanup(() => {
+		return () => {
 			unregisterKeyboard();
 			releaseReplayCaptureStream();
 			if (programSessionState() !== 'idle') {
@@ -4168,16 +4168,13 @@ export function App() {
 				worker.terminate();
 			}
 			audioEngine.dispose();
-		});
+		};
 	});
 
 	return (
 		<>
 			<div
-				classList={{
-					app: true,
-					'is-dragging-file': isDraggingFile()
-				}}
+				class={['app', { 'is-dragging-file': isDraggingFile() }]}
 				inert={docsSlug() !== null || convertOpen()}
 			>
 				<Toolbar
@@ -4380,7 +4377,7 @@ export function App() {
 								first.focus();
 							}
 						};
-						onMount(() => {
+						onSettled(() => {
 							modalRef
 								?.querySelector<HTMLButtonElement>(
 									'.bundle-replace-modal-actions button:last-of-type'
@@ -4708,7 +4705,7 @@ export function App() {
 									class="region-pick-overlay"
 									role="application"
 									aria-label="Drag to set zoom region"
-									tabIndex={0}
+									tabindex={0}
 									onPointerUp={(e) => {
 										const rect = e.currentTarget.getBoundingClientRect();
 										const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
@@ -4729,7 +4726,7 @@ export function App() {
 									class="callout-placement-overlay"
 									role="application"
 									aria-label="Draw callout"
-									tabIndex={0}
+									tabindex={0}
 									onKeyDown={(e) => {
 										if (e.key === 'Escape') endCalloutPlacement();
 									}}
@@ -4763,7 +4760,7 @@ export function App() {
 								<button
 									type="button"
 									class={`safe-area-toggle${safeAreaGuides() ? ' is-active' : ''}`}
-									aria-pressed={safeAreaGuides()}
+									aria-pressed={safeAreaGuides() ? 'true' : 'false'}
 									onClick={() => setSafeAreaGuides((on) => !on)}
 									title="Toggle title/action safe-area guides"
 								>

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { userEvent } from 'vite-plus/test/browser';
-import { render } from 'solid-js/web';
+import { render } from '@solidjs/web';
 import { createSignal } from 'solid-js';
 import '../global.css';
 import { ToggleGroup } from '../ui/components/toggle-group';

@@ -1,5 +1,6 @@
-import { createSignal, createUniqueId, Show, type JSX } from 'solid-js';
-import { Power, PowerOff } from 'lucide-solid';
+import { createSignal, createUniqueId, Show } from 'solid-js';
+import type { JSX } from '@solidjs/web';
+import { Power, PowerOff } from '@lucide/solid';
 import { Button } from './components/button';
 
 export interface AudioInsertRowProps {
@@ -24,7 +25,7 @@ export function AudioInsertRow(props: AudioInsertRowProps) {
 					size="icon"
 					onClick={props.onToggleBypass}
 					aria-label={bypassActionLabel()}
-					aria-pressed={!props.bypass}
+					aria-pressed={!props.bypass ? 'true' : 'false'}
 				>
 					<Show when={props.bypass} fallback={<Power size={14} aria-hidden="true" />}>
 						<PowerOff size={14} aria-hidden="true" />
@@ -34,7 +35,7 @@ export function AudioInsertRow(props: AudioInsertRowProps) {
 					class="insert-expand"
 					type="button"
 					onClick={() => setExpanded(!expanded())}
-					aria-expanded={expanded()}
+					aria-expanded={expanded() ? 'true' : 'false'}
 					aria-controls={expanded() ? paramsId : undefined}
 				>
 					<Show when={props.icon}>{props.icon}</Show>

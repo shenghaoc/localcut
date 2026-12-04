@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
-import { Clipboard, RefreshCw, X } from 'lucide-solid';
+import { Clipboard, RefreshCw, X } from '@lucide/solid';
 import type {
 	DiagnosticSnapshot,
 	DiagnosticSourceInput,
@@ -83,7 +83,7 @@ export function DiagnosticsPanel(props: DiagnosticsPanelProps) {
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="diagnostics-panel-title"
-				tabIndex={-1}
+				tabindex={-1}
 				onKeyDown={(e) => {
 					if (e.key === 'Escape') {
 						props.onClose();

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { userEvent } from 'vite-plus/test/browser';
-import { render } from 'solid-js/web';
-import { createSignal, type JSX } from 'solid-js';
+import { render } from '@solidjs/web';
+import { createSignal } from 'solid-js';
+import type { JSX } from '@solidjs/web';
 import '../global.css';
 import { Popover, type PopoverPlacement } from '../ui/components/popover';
 

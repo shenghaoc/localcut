@@ -1,6 +1,6 @@
 import { formatIsoForDisplay, isIsoTimestamp } from '../time';
 import { createEffect, createMemo, createSignal, For, on, Show } from 'solid-js';
-import { Trash2 } from 'lucide-solid';
+import { Trash2 } from '@lucide/solid';
 import { TRANSCRIPT_WINDOW_RADIUS, computeSegmentWindow } from './transcript-window';
 import type {
 	CaptionAnimStylePresetSnapshot,

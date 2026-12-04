@@ -1,5 +1,5 @@
 import { Show, For, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
-import { ChevronLeft, ChevronRight, Diamond, RotateCcw, Upload } from 'lucide-solid';
+import { ChevronLeft, ChevronRight, Diamond, RotateCcw, Upload } from '@lucide/solid';
 import { DEFAULT_BEAUTY_EFFECT, DEFAULT_SKIN_MASK } from '../protocol';
 import type {
 	BeautyEffectSnapshot,
@@ -1503,7 +1503,7 @@ export function Inspector(props: InspectorProps) {
 														type="button"
 														class={`keyframe-toggle${hasKeyframeAtPlayhead(spec.key) ? ' is-active' : ''}`}
 														aria-label={`Toggle ${spec.label} keyframe`}
-														aria-pressed={hasKeyframeAtPlayhead(spec.key)}
+														aria-pressed={hasKeyframeAtPlayhead(spec.key) ? 'true' : 'false'}
 														onClick={() => toggleKeyframe(spec.key, transform()[spec.key])}
 														disabled={currentLocalTime() === null}
 													>
@@ -1794,7 +1794,7 @@ export function Inspector(props: InspectorProps) {
 														type="button"
 														class={`keyframe-toggle${hasKeyframeAtPlayhead(spec.key) ? ' is-active' : ''}`}
 														aria-label={`Toggle ${spec.label} keyframe`}
-														aria-pressed={hasKeyframeAtPlayhead(spec.key)}
+														aria-pressed={hasKeyframeAtPlayhead(spec.key) ? 'true' : 'false'}
 														onClick={() => toggleKeyframe(spec.key, effects()[spec.key])}
 														disabled={currentLocalTime() === null}
 													>
@@ -1879,7 +1879,11 @@ export function Inspector(props: InspectorProps) {
 													type="button"
 													class={`keyframe-toggle${hasKeyframeAtPlayhead(SKIN_SMOOTH_STRENGTH_SLIDER.key) ? ' is-active' : ''}`}
 													aria-label="Toggle Skin Smoothing keyframe"
-													aria-pressed={hasKeyframeAtPlayhead(SKIN_SMOOTH_STRENGTH_SLIDER.key)}
+													aria-pressed={
+														hasKeyframeAtPlayhead(SKIN_SMOOTH_STRENGTH_SLIDER.key)
+															? 'true'
+															: 'false'
+													}
 													onClick={() =>
 														toggleKeyframe(
 															SKIN_SMOOTH_STRENGTH_SLIDER.key,
@@ -1923,7 +1927,7 @@ export function Inspector(props: InspectorProps) {
 												<button
 													type="button"
 													class={`bypass-toggle${skinSmoothBypass() ? ' is-active' : ''}`}
-													aria-pressed={skinSmoothBypass()}
+													aria-pressed={skinSmoothBypass() ? 'true' : 'false'}
 													aria-label="Bypass skin smoothing (A/B)"
 													onClick={() => {
 														const clip = props.selectedClip;
@@ -2054,7 +2058,9 @@ export function Inspector(props: InspectorProps) {
 													type="button"
 													class={`keyframe-toggle${hasKeyframeAtPlayhead(LUT_STRENGTH_SLIDER.key) ? ' is-active' : ''}`}
 													aria-label="Toggle LUT strength keyframe"
-													aria-pressed={hasKeyframeAtPlayhead(LUT_STRENGTH_SLIDER.key)}
+													aria-pressed={
+														hasKeyframeAtPlayhead(LUT_STRENGTH_SLIDER.key) ? 'true' : 'false'
+													}
 													onClick={() =>
 														toggleKeyframe(LUT_STRENGTH_SLIDER.key, effects().lutStrength)
 													}
@@ -2164,7 +2170,7 @@ export function Inspector(props: InspectorProps) {
 																	type="button"
 																	class={`keyframe-toggle${hasKeyframeAtPlayhead(spec.key) ? ' is-active' : ''}`}
 																	aria-label={`Toggle ${spec.label} keyframe`}
-																	aria-pressed={hasKeyframeAtPlayhead(spec.key)}
+																	aria-pressed={hasKeyframeAtPlayhead(spec.key) ? 'true' : 'false'}
 																	onClick={() => toggleKeyframe(spec.key, effects()[spec.key])}
 																	disabled={currentLocalTime() === null}
 																>
@@ -2412,7 +2418,9 @@ export function Inspector(props: InspectorProps) {
 												type="button"
 												class={`keyframe-toggle${hasKeyframeAtPlayhead('beauty.masterStrength') ? ' is-active' : ''}`}
 												aria-label="Toggle Beauty master strength keyframe"
-												aria-pressed={hasKeyframeAtPlayhead('beauty.masterStrength')}
+												aria-pressed={
+													hasKeyframeAtPlayhead('beauty.masterStrength') ? 'true' : 'false'
+												}
 												onClick={() =>
 													toggleKeyframe('beauty.masterStrength', beauty().masterStrength)
 												}
@@ -2467,7 +2475,7 @@ export function Inspector(props: InspectorProps) {
 												type="button"
 												class={`keyframe-toggle${hasKeyframeAtPlayhead('beauty.jawSlim') ? ' is-active' : ''}`}
 												aria-label="Toggle Jaw Slim keyframe"
-												aria-pressed={hasKeyframeAtPlayhead('beauty.jawSlim')}
+												aria-pressed={hasKeyframeAtPlayhead('beauty.jawSlim') ? 'true' : 'false'}
 												onClick={() => toggleKeyframe('beauty.jawSlim', beauty().jawSlim)}
 												disabled={currentLocalTime() === null}
 											>
@@ -2520,7 +2528,7 @@ export function Inspector(props: InspectorProps) {
 												type="button"
 												class={`keyframe-toggle${hasKeyframeAtPlayhead('beauty.eyeEnlarge') ? ' is-active' : ''}`}
 												aria-label="Toggle Eye Enlarge keyframe"
-												aria-pressed={hasKeyframeAtPlayhead('beauty.eyeEnlarge')}
+												aria-pressed={hasKeyframeAtPlayhead('beauty.eyeEnlarge') ? 'true' : 'false'}
 												onClick={() => toggleKeyframe('beauty.eyeEnlarge', beauty().eyeEnlarge)}
 												disabled={currentLocalTime() === null}
 											>
@@ -2573,7 +2581,7 @@ export function Inspector(props: InspectorProps) {
 												type="button"
 												class={`keyframe-toggle${hasKeyframeAtPlayhead('beauty.noseWidth') ? ' is-active' : ''}`}
 												aria-label="Toggle Nose Width keyframe"
-												aria-pressed={hasKeyframeAtPlayhead('beauty.noseWidth')}
+												aria-pressed={hasKeyframeAtPlayhead('beauty.noseWidth') ? 'true' : 'false'}
 												onClick={() => toggleKeyframe('beauty.noseWidth', beauty().noseWidth)}
 												disabled={currentLocalTime() === null}
 											>
@@ -2626,7 +2634,7 @@ export function Inspector(props: InspectorProps) {
 												type="button"
 												class={`keyframe-toggle${hasKeyframeAtPlayhead('beauty.mouth') ? ' is-active' : ''}`}
 												aria-label="Toggle Mouth keyframe"
-												aria-pressed={hasKeyframeAtPlayhead('beauty.mouth')}
+												aria-pressed={hasKeyframeAtPlayhead('beauty.mouth') ? 'true' : 'false'}
 												onClick={() => toggleKeyframe('beauty.mouth', beauty().mouth)}
 												disabled={currentLocalTime() === null}
 											>

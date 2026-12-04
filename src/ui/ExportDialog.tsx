@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, Show, untrack } from 'solid-js';
 import { Popover } from './components/popover';
-import { Copy, Download, ListPlus, Save } from 'lucide-solid';
+import { Copy, Download, ListPlus, Save } from '@lucide/solid';
 import { Button, buttonVariants } from './components/button';
 import { copyToClipboard } from '../lib/clipboard';
 import { isAbortError } from '../lib/abort-error';
@@ -437,7 +437,7 @@ export function ExportDialog(props: ExportDialogProps) {
 					<button
 						type="button"
 						class={`segmented-btn${settings().preset === 'quality' ? ' is-active' : ''}`}
-						aria-pressed={settings().preset === 'quality'}
+						aria-pressed={settings().preset === 'quality' ? 'true' : 'false'}
 						disabled={props.exporting}
 						onClick={() => {
 							applyPreset('quality');
@@ -449,7 +449,7 @@ export function ExportDialog(props: ExportDialogProps) {
 					<button
 						type="button"
 						class={`segmented-btn${settings().preset === 'fast' ? ' is-active' : ''}`}
-						aria-pressed={settings().preset === 'fast'}
+						aria-pressed={settings().preset === 'fast' ? 'true' : 'false'}
 						disabled={props.exporting}
 						onClick={() => {
 							applyPreset('fast');
@@ -471,7 +471,7 @@ export function ExportDialog(props: ExportDialogProps) {
 								<button
 									type="button"
 									class={`segmented-btn${settings().codec === entry.codec ? ' is-active' : ''}`}
-									aria-pressed={settings().codec === entry.codec}
+									aria-pressed={settings().codec === entry.codec ? 'true' : 'false'}
 									disabled={props.exporting || !supported()}
 									title={
 										supported()
@@ -667,7 +667,7 @@ export function ExportDialog(props: ExportDialogProps) {
 					<button
 						type="button"
 						class={`segmented-btn${rangeMode() === 'full' ? ' is-active' : ''}`}
-						aria-pressed={rangeMode() === 'full'}
+						aria-pressed={rangeMode() === 'full' ? 'true' : 'false'}
 						disabled={props.exporting}
 						onClick={() => {
 							setRangeMode('full');
@@ -680,7 +680,7 @@ export function ExportDialog(props: ExportDialogProps) {
 					<button
 						type="button"
 						class={`segmented-btn${rangeMode() === 'range' ? ' is-active' : ''}`}
-						aria-pressed={rangeMode() === 'range'}
+						aria-pressed={rangeMode() === 'range' ? 'true' : 'false'}
 						disabled={props.exporting || props.timelineDuration <= 0}
 						onClick={() => {
 							setRangeMode('range');
@@ -694,7 +694,7 @@ export function ExportDialog(props: ExportDialogProps) {
 						<button
 							type="button"
 							class={`segmented-btn${rangeMode() === 'markers' ? ' is-active' : ''}`}
-							aria-pressed={rangeMode() === 'markers'}
+							aria-pressed={rangeMode() === 'markers' ? 'true' : 'false'}
 							disabled={props.exporting}
 							onClick={() => {
 								setRangeMode('markers');

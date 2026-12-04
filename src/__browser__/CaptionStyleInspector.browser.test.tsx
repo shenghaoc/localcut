@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createSignal } from 'solid-js';
-import { render } from 'solid-js/web';
+import { render } from '@solidjs/web';
 import type { CaptionAnimStylePreset } from '../engine/captions/anim-style';
 import { ANIM_CAPTION_PRESETS } from '../engine/captions/anim-style';
 import '../global.css';

@@ -333,7 +333,7 @@ export function TimelineClip(props: TimelineClipProps) {
 			}}
 			title={clipTitle()}
 			role="button"
-			aria-pressed={!!props.selected}
+			aria-pressed={props.selected ? 'true' : 'false'}
 			aria-label={`${clipTitle()}${props.clip.offline ? ' offline' : ''}`}
 			tabindex="0"
 			onKeyDown={onKeyDown}
@@ -370,7 +370,7 @@ export function TimelineClip(props: TimelineClipProps) {
 					<button
 						class="timeline-clip-delete"
 						type="button"
-						tabIndex={-1}
+						tabindex={-1}
 						aria-label={`Delete ${props.clip.id}`}
 						onPointerDown={(event) => event.stopPropagation()}
 						onClick={(event) => {

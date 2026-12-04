@@ -1,6 +1,6 @@
 import { monotonicNowMs } from '../time';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
-import { Radio, Square, X } from 'lucide-solid';
+import { Radio, Square, X } from '@lucide/solid';
 import { Button } from './components/button';
 import type {
 	CapabilityProbeResult,
@@ -182,7 +182,7 @@ export function PublishPanel(props: PublishPanelProps) {
 				role={embedded() ? 'region' : 'dialog'}
 				aria-modal={embedded() ? undefined : 'true'}
 				aria-labelledby="publish-panel-title"
-				tabIndex={-1}
+				tabindex={-1}
 				onKeyDown={(e) => {
 					if (embedded()) return;
 					if (e.key === 'Escape') {

@@ -1,11 +1,5 @@
-import {
-	createContext,
-	createEffect,
-	createSignal,
-	createUniqueId,
-	useContext,
-	type JSX
-} from 'solid-js';
+import { createContext, createEffect, createSignal, createUniqueId, useContext } from 'solid-js';
+import type { JSX } from '@solidjs/web';
 
 /**
  * Unstyled popover built on the native Popover API (top layer, light dismiss,
@@ -93,7 +87,7 @@ function PopoverRoot(props: PopoverRootProps): JSX.Element {
 		}
 	};
 
-	return <PopoverContext.Provider value={ctx}>{props.children}</PopoverContext.Provider>;
+	return <PopoverContext value={ctx}>{props.children}</PopoverContext>;
 }
 
 export interface PopoverTriggerProps {
@@ -236,7 +230,7 @@ function PopoverContent(props: PopoverContentProps): JSX.Element {
 			role={props.role ?? 'dialog'}
 			aria-label={props['aria-label']}
 			aria-modal={ctx.modal() ? 'true' : undefined}
-			tabIndex={-1}
+			tabindex={-1}
 			data-state={ctx.open() ? 'open' : 'closed'}
 			data-placement={ctx.placement()}
 			style={{ '--popover-anchor': ctx.anchorName, '--popover-gutter': `${ctx.gutter()}px` }}

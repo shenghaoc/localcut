@@ -6,16 +6,8 @@
  *  the only I/O.
  */
 
-import {
-	createComputed,
-	createMemo,
-	createSignal,
-	For,
-	Show,
-	onCleanup,
-	onMount,
-	type JSX
-} from 'solid-js';
+import { createMemo, createSignal, For, Show, onCleanup, onSettled } from 'solid-js';
+import type { JSX } from '@solidjs/web';
 import type { CaptionAnimStylePreset } from '../engine/captions/anim-style';
 import {
 	ANIM_CAPTION_PRESETS,
@@ -69,7 +61,7 @@ function CaptionPresetDialog(props: {
 }): JSX.Element {
 	let dialogRef: HTMLDialogElement | undefined;
 
-	onMount(() => {
+	onSettled(() => {
 		if (!dialogRef) return;
 		dialogRef.showModal();
 		queueMicrotask(() => {
@@ -419,15 +411,13 @@ export function CaptionStyleInspector(props: CaptionStyleInspectorProps) {
 	);
 
 	// Draft override state, seeded from whichever preset is currently selected.
-	// `createComputed` re-seeds the draft synchronously (before the DOM updates)
-	// whenever the active preset changes, so switching presets never flashes
-	// stale fields. It tracks `activePreset()` (the preset id) but not `draft`
-	// itself, so user edits via `updateDraft` don't re-trigger the reset.
-	const [draft, setDraft] = createSignal<Draft>(draftFromPreset(ANIM_CAPTION_PRESETS[0]!));
-	createComputed(() => {
-		const preset = activePreset();
-		setDraft(preset ? draftFromPreset(preset) : draftFromPreset(ANIM_CAPTION_PRESETS[0]!));
-	});
+	// The function-form signal re-derives the draft in the same flush whenever
+	// the active preset changes, so switching presets never flashes stale
+	// fields. It tracks `activePreset()` but not `draft` itself, so user edits
+	// via `updateDraft` stick until the next preset switch.
+	const [draft, setDraft] = createSignal<Draft>(() =>
+		draftFromPreset(activePreset() ?? ANIM_CAPTION_PRESETS[0]!)
+	);
 	const d = draft;
 
 	const updateDraft = <K extends keyof Draft>(key: K, value: Draft[K]) => {
@@ -529,7 +519,7 @@ export function CaptionStyleInspector(props: CaptionStyleInspectorProps) {
 						<button
 							type="button"
 							role="option"
-							aria-selected={preset.id === props.presetId}
+							aria-selected={preset.id === props.presetId ? 'true' : 'false'}
 							aria-label={preset.label}
 							class={`caption-preset-swatch${preset.id === props.presetId ? ' is-selected' : ''}`}
 							onClick={() => props.onSetPresetId(preset.id)}

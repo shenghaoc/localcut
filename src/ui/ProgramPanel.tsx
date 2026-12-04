@@ -131,7 +131,7 @@ export function ProgramPanel(props: ProgramPanelProps) {
 				class="program-panel"
 				role="region"
 				aria-label="Program Mode"
-				tabIndex={0}
+				tabindex={0}
 				onKeyDown={handleKeydown}
 			>
 				<h3 class="program-panel-title">Program Mode</h3>
@@ -211,10 +211,12 @@ export function ProgramPanel(props: ProgramPanelProps) {
 					<For each={props.scenes()}>
 						{(scene) => (
 							<div
-								class="program-panel-scene-row"
-								classList={{
-									'program-panel-scene--active': isRunning() && props.activeSceneId() === scene.id
-								}}
+								class={[
+									'program-panel-scene-row',
+									{
+										'program-panel-scene--active': isRunning() && props.activeSceneId() === scene.id
+									}
+								]}
 							>
 								<Show
 									when={isIdle()}
@@ -223,7 +225,7 @@ export function ProgramPanel(props: ProgramPanelProps) {
 											type="button"
 											class="program-panel-scene-switch-btn"
 											onClick={() => props.onSwitchScene(scene.id)}
-											aria-pressed={props.activeSceneId() === scene.id}
+											aria-pressed={props.activeSceneId() === scene.id ? 'true' : 'false'}
 											disabled={props.sessionState() === 'stopping'}
 										>
 											{scene.hotkey ? `[${scene.hotkey}] ` : ''}
@@ -323,11 +325,13 @@ export function ProgramPanel(props: ProgramPanelProps) {
 							<For each={props.sourceStatus()}>
 								{(src) => (
 									<div
-										class="program-panel-source-status-row"
-										classList={{
-											'program-panel-source--dropped': src.state === 'dropped',
-											'program-panel-source--failed': src.state === 'failed'
-										}}
+										class={[
+											'program-panel-source-status-row',
+											{
+												'program-panel-source--dropped': src.state === 'dropped',
+												'program-panel-source--failed': src.state === 'failed'
+											}
+										]}
 									>
 										<span>{src.label}</span>
 										<Show when={src.preEncodeDrops > 0}>

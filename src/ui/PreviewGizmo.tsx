@@ -1,4 +1,4 @@
-import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { createSignal, For, onCleanup, onSettled, Show } from 'solid-js';
 import type { TransformParamsSnapshot } from '../protocol';
 import { computeFitRect } from '../engine/transform';
 
@@ -63,16 +63,16 @@ export function PreviewGizmo(props: PreviewGizmoProps) {
 		setBox({ left: c.left - p.left, top: c.top - p.top, width: c.width, height: c.height });
 	}
 
-	onMount(() => {
+	onSettled(() => {
 		measure();
 		const observer = new ResizeObserver(() => measure());
 		const canvas = props.canvasEl();
 		if (canvas) observer.observe(canvas);
 		window.addEventListener('resize', measure);
-		onCleanup(() => {
+		return () => {
 			observer.disconnect();
 			window.removeEventListener('resize', measure);
-		});
+		};
 	});
 
 	// Normalized layer rect (fit size × user scale) within the output.
