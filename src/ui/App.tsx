@@ -1,14 +1,5 @@
 import { isIsoTimestamp } from '../time';
-import {
-	createEffect,
-	createMemo,
-	createSignal,
-	For,
-	Show,
-	on,
-	onSettled,
-	onCleanup
-} from 'solid-js';
+import { createEffect, createMemo, createSignal, For, Show, onSettled, onCleanup } from 'solid-js';
 import { Tabs } from './components/tabs';
 import { useRegisterSW } from 'virtual:pwa-register/solid';
 import { ChevronsLeft, ChevronsRight, Link2, RotateCcw, Plus } from '@lucide/solid';
@@ -512,67 +503,68 @@ export function App() {
 		return safeZoneFile()?.platforms.filter((p) => p.aspect === projectAspect()) ?? [];
 	});
 
-	createEffect(() => {
-		// Observer callbacks belong to this effect run; cleanup replaces them on change.
-		const staticCanvas = previewCanvasEl();
-		const staticAspect = previewAspectNum();
-		if (!staticCanvas) {
-			setPreviewCanvasBox(null);
-			return;
-		}
+	createEffect(
+		() => [previewCanvasEl(), previewAspectNum()] as const,
+		([staticCanvas, staticAspect]) => {
+			// Observer callbacks belong to this effect run; cleanup replaces them on change.
+			if (!staticCanvas) {
+				setPreviewCanvasBox(null);
+				return;
+			}
 
-		let frame = 0;
-		const updateCanvasBox = () => {
-			if (frame) cancelAnimationFrame(frame);
-			frame = requestAnimationFrame(() => {
-				frame = 0;
+			let frame = 0;
+			const updateCanvasBox = () => {
+				if (frame) cancelAnimationFrame(frame);
+				frame = requestAnimationFrame(() => {
+					frame = 0;
+					const parent = staticCanvas.parentElement;
+					if (!parent) return;
+					const parentRect = parent.getBoundingClientRect();
+					const width = Math.min(parentRect.width, parentRect.height * staticAspect);
+					const height = width / staticAspect;
+					const next = {
+						left: (parentRect.width - width) / 2,
+						top: (parentRect.height - height) / 2,
+						width,
+						height
+					};
+					setPreviewCanvasBox((previous) =>
+						previous &&
+						Math.abs(previous.left - next.left) < 0.5 &&
+						Math.abs(previous.top - next.top) < 0.5 &&
+						Math.abs(previous.width - next.width) < 0.5 &&
+						Math.abs(previous.height - next.height) < 0.5
+							? previous
+							: next
+					);
+				});
+			};
+
+			const updateCanvasBoxNow = () => {
 				const parent = staticCanvas.parentElement;
 				if (!parent) return;
 				const parentRect = parent.getBoundingClientRect();
 				const width = Math.min(parentRect.width, parentRect.height * staticAspect);
 				const height = width / staticAspect;
-				const next = {
+				setPreviewCanvasBox({
 					left: (parentRect.width - width) / 2,
 					top: (parentRect.height - height) / 2,
 					width,
 					height
-				};
-				setPreviewCanvasBox((previous) =>
-					previous &&
-					Math.abs(previous.left - next.left) < 0.5 &&
-					Math.abs(previous.top - next.top) < 0.5 &&
-					Math.abs(previous.width - next.width) < 0.5 &&
-					Math.abs(previous.height - next.height) < 0.5
-						? previous
-						: next
-				);
-			});
-		};
+				});
+			};
 
-		const updateCanvasBoxNow = () => {
-			const parent = staticCanvas.parentElement;
-			if (!parent) return;
-			const parentRect = parent.getBoundingClientRect();
-			const width = Math.min(parentRect.width, parentRect.height * staticAspect);
-			const height = width / staticAspect;
-			setPreviewCanvasBox({
-				left: (parentRect.width - width) / 2,
-				top: (parentRect.height - height) / 2,
-				width,
-				height
-			});
-		};
-
-		updateCanvasBoxNow();
-		const observer = new ResizeObserver(updateCanvasBox);
-		if (staticCanvas.parentElement) observer.observe(staticCanvas.parentElement);
-		window.addEventListener('resize', updateCanvasBox);
-		onCleanup(() => {
-			if (frame) cancelAnimationFrame(frame);
-			observer.disconnect();
-			window.removeEventListener('resize', updateCanvasBox);
-		});
-	});
+			updateCanvasBoxNow();
+			const observer = new ResizeObserver(updateCanvasBox);
+			if (staticCanvas.parentElement) observer.observe(staticCanvas.parentElement);
+			window.addEventListener('resize', updateCanvasBox);
+			return () => {
+				if (frame) cancelAnimationFrame(frame);
+				observer.disconnect();
+				window.removeEventListener('resize', updateCanvasBox);
+			};
+		}
+	);
 	function aspectLabel(aspect: import('../protocol').ProjectAspect): string {
 		switch (aspect) {
 			case '16:9':
@@ -836,16 +828,18 @@ export function App() {
 		return probe ? languageToolsSurfaceVisible(probe) : false;
 	});
 	const textSideRailTabs = createMemo(() => visibleTextSideRailTabs(languageToolsVisible()));
-	createEffect(() => {
-		if (activeTextSideRailTab() === 'language-tools' && !languageToolsVisible()) {
-			setActiveTextSideRailTab('captions');
+	createEffect(
+		() => activeTextSideRailTab() === 'language-tools' && !languageToolsVisible(),
+		(hidden) => {
+			if (hidden) setActiveTextSideRailTab('captions');
 		}
-	});
-	createEffect(() => {
-		if (activeSideRailTab() === 'capture' && activeCaptureSideRailTab() === 'publish') {
-			ensurePublishSettingsLoaded();
+	);
+	createEffect(
+		() => activeSideRailTab() === 'capture' && activeCaptureSideRailTab() === 'publish',
+		(publishOpen) => {
+			if (publishOpen) ensurePublishSettingsLoaded();
 		}
-	});
+	);
 	const [bundleMessage, setBundleMessage] = createSignal<string | null>(null);
 	// Phase 23: replace-on-import confirm. Replaces window.confirm() which is
 	// silently suppressed in cross-origin / gesture-lapsed contexts and would
@@ -907,7 +901,8 @@ export function App() {
 	}
 
 	createEffect(
-		on([coverFrame, workerReady], ([currentCover, ready]) => {
+		() => [coverFrame(), workerReady()] as const,
+		([currentCover, ready]) => {
 			clearCoverThumbnail();
 			setCoverThumbnailError(null);
 			if (!currentCover || !ready) return;
@@ -916,7 +911,7 @@ export function App() {
 				timeS: currentCover.timeS,
 				titleClipId: currentCover.titleClipId ?? null
 			});
-		})
+		}
 	);
 
 	onCleanup(() => clearCoverThumbnail());
@@ -983,12 +978,15 @@ export function App() {
 	const [scopePanelCollapsed, setScopePanelCollapsed] = createSignal(true);
 	const [activeDockTab, setActiveDockTab] = createSignal<'media' | 'beats'>('media');
 
-	createEffect(() => {
-		const snapAvailable = beatResults().size > 0 && beatSettings().enabledSourceIds.length > 0;
-		if (!snapAvailable && timelineSnapToBeats()) {
-			setTimelineSnapToBeats(false);
+	createEffect(
+		() => {
+			const snapAvailable = beatResults().size > 0 && beatSettings().enabledSourceIds.length > 0;
+			return !snapAvailable && timelineSnapToBeats();
+		},
+		(snapUnavailable) => {
+			if (snapUnavailable) setTimelineSnapToBeats(false);
 		}
-	});
+	);
 
 	const scopePanelAvailable = createMemo(
 		() =>
@@ -1003,11 +1001,13 @@ export function App() {
 	// skip the per-frame dispatch entirely (GPU + readback are idle when the
 	// user isn't watching). The send is guarded on workerReady so commands
 	// don't drop before the bridge attaches.
-	createEffect(() => {
-		if (!workerReady() || !scopeSab) return;
-		const enabled = scopePanelAvailable() && !scopePanelCollapsed();
-		bridge?.send({ type: 'toggle-scopes', enabled });
-	});
+	createEffect(
+		() => (workerReady() && scopeSab ? scopePanelAvailable() && !scopePanelCollapsed() : null),
+		(enabled) => {
+			if (enabled === null) return;
+			bridge?.send({ type: 'toggle-scopes', enabled });
+		}
+	);
 
 	// Phase 47: WHIP publish. The controller owns the WhipSession, the encoder
 	// lease, and the worker tap wiring; the component only mirrors its state into
@@ -1023,53 +1023,60 @@ export function App() {
 		return phase === 'connecting' || phase === 'live' || phase === 'reconnecting';
 	});
 
-	createEffect(() => {
-		const meterBuffer = meterSab();
-		const settings = voiceCleanupSettings();
-		const audioTrackIds = timeline()
-			.filter((track) => track.type === 'audio')
-			.map((track) => track.id);
-		if (meterBuffer) {
-			const sab = new Float32Array(meterBuffer);
-			writeChainParamsToSab(sab, {
-				...DEFAULT_LIVE_AUDIO_CHAIN_CONFIG,
-				gate: settings.gateParams,
-				limiter: {
-					...settings.limiterParams,
-					ceilingDb: settings.limiterCeilingDbtp
-				},
-				denoiserBypass: settings.denoiserEnabledTracks.length === 0
-			});
-			sab[VOICE_CLEANUP_NORMALISE_GAIN_DB] = settings.normaliseGainDb;
-			writeDenoiserBypassToSab(sab, audioTrackIds, settings.denoiserEnabledTracks);
-		}
-		if (settings.denoiserEnabledTracks.length === 0) {
-			audioEngine.configureVoiceCleanup(false);
-			setVoiceCleanupDenoiserStatus((status) => (status === 'unavailable' ? status : 'idle'));
-			return;
-		}
-		if (voiceCleanupDenoiserStatus() !== 'ready') {
-			setVoiceCleanupDenoiserStatus('loading');
-			setVoiceCleanupDenoiserUnavailableReason('');
-		}
-		void loadVoiceCleanupWasm().then(
-			// oxlint-disable-next-line solid/reactivity -- async load resolve; the guarded re-check of current state is intentional
-			(wasmBytes) => {
-				if (
-					voiceCleanupSettings().denoiserEnabledTracks.length > 0 &&
-					voiceCleanupDenoiserStatus() !== 'ready'
-				) {
-					audioEngine.configureVoiceCleanup(true, wasmBytes);
-				}
-			},
-			(error) => {
-				setVoiceCleanupDenoiserStatus('unavailable');
-				setVoiceCleanupDenoiserUnavailableReason(
-					error instanceof Error ? error.message : String(error)
-				);
+	// The denoiser status is read in the (untracked) effect phase: a status change
+	// alone does not need a reconfigure, and tracking it would retry a failed WASM
+	// load in a loop (failure sets 'unavailable', the rerun sets 'loading' again).
+	createEffect(
+		() => ({
+			meterBuffer: meterSab(),
+			settings: voiceCleanupSettings(),
+			audioTrackIds: timeline()
+				.filter((track) => track.type === 'audio')
+				.map((track) => track.id)
+		}),
+		({ meterBuffer, settings, audioTrackIds }) => {
+			if (meterBuffer) {
+				const sab = new Float32Array(meterBuffer);
+				writeChainParamsToSab(sab, {
+					...DEFAULT_LIVE_AUDIO_CHAIN_CONFIG,
+					gate: settings.gateParams,
+					limiter: {
+						...settings.limiterParams,
+						ceilingDb: settings.limiterCeilingDbtp
+					},
+					denoiserBypass: settings.denoiserEnabledTracks.length === 0
+				});
+				sab[VOICE_CLEANUP_NORMALISE_GAIN_DB] = settings.normaliseGainDb;
+				writeDenoiserBypassToSab(sab, audioTrackIds, settings.denoiserEnabledTracks);
 			}
-		);
-	});
+			if (settings.denoiserEnabledTracks.length === 0) {
+				audioEngine.configureVoiceCleanup(false);
+				setVoiceCleanupDenoiserStatus((status) => (status === 'unavailable' ? status : 'idle'));
+				return;
+			}
+			if (voiceCleanupDenoiserStatus() !== 'ready') {
+				setVoiceCleanupDenoiserStatus('loading');
+				setVoiceCleanupDenoiserUnavailableReason('');
+			}
+			void loadVoiceCleanupWasm().then(
+				// oxlint-disable-next-line solid/reactivity -- async load resolve; the guarded re-check of current state is intentional
+				(wasmBytes) => {
+					if (
+						voiceCleanupSettings().denoiserEnabledTracks.length > 0 &&
+						voiceCleanupDenoiserStatus() !== 'ready'
+					) {
+						audioEngine.configureVoiceCleanup(true, wasmBytes);
+					}
+				},
+				(error) => {
+					setVoiceCleanupDenoiserStatus('unavailable');
+					setVoiceCleanupDenoiserUnavailableReason(
+						error instanceof Error ? error.message : String(error)
+					);
+				}
+			);
+		}
+	);
 
 	// Re-evaluated on publish transitions: the lease count changes at go-live/stop.
 	const recordWhileStreaming = createMemo(() => {
@@ -1587,15 +1594,15 @@ export function App() {
 	// Selecting a clip or transition is an edit intent: bring the Inspector tab
 	// to the front. Keyed on identity (not the memo object, which is recreated
 	// every timeline-state/playhead update) so the tab only switches on a new
-	// selection, never while the user is browsing another tab.
+	// selection, never while the user is browsing another tab. The memo dedupes
+	// the id; an effect alone reruns on every upstream change.
+	const selectionIdentity = createMemo(() => selectedClip()?.clipId ?? selectedTransitionId());
 	createEffect(
-		on(
-			() => selectedClip()?.clipId ?? selectedTransitionId(),
-			(selectionId) => {
-				if (selectionId) setActiveSideRailTab('inspector');
-			},
-			{ defer: true }
-		)
+		selectionIdentity,
+		(selectionId) => {
+			if (selectionId) setActiveSideRailTab('inspector');
+		},
+		{ defer: true }
 	);
 
 	const selectedClipFades = createMemo(() => {
