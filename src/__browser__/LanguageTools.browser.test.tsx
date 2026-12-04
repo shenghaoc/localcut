@@ -6,6 +6,7 @@
  * here we verify the panel itself in real Chromium.
  */
 import { describe, it, expect, afterEach, beforeEach } from 'vite-plus/test';
+import { flush } from 'solid-js';
 import { render } from '@solidjs/web';
 import { LanguageToolsPanel } from '../ui/LanguageToolsPanel';
 import {
@@ -153,6 +154,9 @@ describe('LanguageToolsPanel surface gating', () => {
 		) as HTMLSelectElement;
 		sourcePicker.value = 'captions-b';
 		sourcePicker.dispatchEvent(new Event('change', { bubbles: true }));
+		// Solid 2 stages the handler's write until the microtask flush; drain it
+		// so the synchronous DOM assertion below sees the committed state.
+		flush();
 
 		expect(buttonLabels(container)).not.toContain('Export bilingual (SRT + VTT)');
 		expect(exported).toEqual([]);

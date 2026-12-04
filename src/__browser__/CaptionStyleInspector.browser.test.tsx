@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { createSignal } from 'solid-js';
+import { createSignal, flush } from 'solid-js';
 import { render } from '@solidjs/web';
 import type { CaptionAnimStylePreset } from '../engine/captions/anim-style';
 import { ANIM_CAPTION_PRESETS } from '../engine/captions/anim-style';
@@ -25,6 +25,10 @@ async function waitFor<T>(read: () => T | null | undefined | false): Promise<T> 
 function inputValue(input: HTMLInputElement, value: string): void {
 	input.value = value;
 	input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+	// A browser drains microtasks between discrete user events; synthetic
+	// events dispatched in one tick do not. Flush so the next synthetic event
+	// reads the committed Solid 2 state, as it would after real input.
+	flush();
 }
 
 function renderInspector(customPresets: readonly CaptionAnimStylePreset[] = []) {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { userEvent } from 'vite-plus/test/browser';
 import { render } from '@solidjs/web';
-import { createSignal, For } from 'solid-js';
+import { createSignal, flush, For } from 'solid-js';
 import '../global.css';
 import { Tabs } from '../ui/components/tabs';
 
@@ -141,6 +141,9 @@ describe('Tabs primitive', () => {
 	it('follows programmatic (controlled) value changes', () => {
 		const { tab, panels, setValue, onValueChange } = mountTabs();
 		setValue('four');
+		// Solid 2 stages signal writes until the microtask flush; drain them so
+		// the synchronous DOM assertions below see the committed state.
+		flush();
 		expect(tab('four').getAttribute('aria-selected')).toBe('true');
 		expect(tab('one').getAttribute('aria-selected')).toBe('false');
 		expect(panels().map((panel) => panel.textContent)).toEqual(['Panel Four']);
