@@ -1,13 +1,4 @@
-import {
-	createEffect,
-	createMemo,
-	createSignal,
-	For,
-	onCleanup,
-	onSettled,
-	Show,
-	untrack
-} from 'solid-js';
+import { createEffect, createMemo, createSignal, For, onCleanup, onSettled, Show } from 'solid-js';
 import { render } from '@solidjs/web';
 import {
 	Camera,
@@ -276,78 +267,92 @@ export function RecordPanel(props: RecordPanelProps) {
 		return () => window.removeEventListener('keydown', keydown);
 	});
 
-	createEffect(() => {
-		if (!settingsReady()) return;
-		const current = settings();
-		void saveCaptureSettings(current).catch(() => undefined);
-	});
-
-	createEffect(() => {
-		const state = status()?.state ?? 'idle';
-		if (state === previousStatusState) return;
-		const now = performance.now();
-		if (state === 'paused') {
-			setPausedStartedAtMs(now);
-			startPauseTimer();
+	createEffect(
+		() => (settingsReady() ? settings() : null),
+		(current) => {
+			if (current) void saveCaptureSettings(current).catch(() => undefined);
 		}
-		if (previousStatusState === 'paused' && state !== 'paused') {
-			const startedAt = pausedStartedAtMs();
-			if (startedAt !== null) {
-				setAccumulatedPausedUs(
-					(current) => current + Math.max(0, Math.round((now - startedAt) * 1000))
-				);
+	);
+
+	createEffect(
+		() => status()?.state ?? 'idle',
+		(state) => {
+			if (state === previousStatusState) return;
+			const now = performance.now();
+			if (state === 'paused') {
+				setPausedStartedAtMs(now);
+				startPauseTimer();
 			}
-			setPausedStartedAtMs(null);
-			stopPauseTimer();
+			if (previousStatusState === 'paused' && state !== 'paused') {
+				const startedAt = pausedStartedAtMs();
+				if (startedAt !== null) {
+					setAccumulatedPausedUs(
+						(current) => current + Math.max(0, Math.round((now - startedAt) * 1000))
+					);
+				}
+				setPausedStartedAtMs(null);
+				stopPauseTimer();
+			}
+			if (state === 'idle') {
+				setAccumulatedPausedUs(0);
+				setPausedStartedAtMs(null);
+				stopPauseTimer();
+			}
+			previousStatusState = state;
 		}
-		if (state === 'idle') {
-			setAccumulatedPausedUs(0);
-			setPausedStartedAtMs(null);
-			stopPauseTimer();
-		}
-		previousStatusState = state;
-	});
+	);
 
-	createEffect(() => {
-		if (props.landedSessionId) {
+	// Effect callbacks are untracked, so resetLocalSources() reading `sources()`
+	// no longer needs untrack() to stay out of the dependencies.
+	createEffect(
+		() => props.landedSessionId,
+		(landedSessionId) => {
+			if (!landedSessionId) return;
 			cleanupSessionUi();
-			untrack(resetLocalSources);
+			resetLocalSources();
 		}
-	});
+	);
 
-	createEffect(() => {
-		const retakeId = props.retakeClipId;
-		if (retakeId === currentRetakeClipId) return;
-		currentRetakeClipId = retakeId;
-		autoRetakeStartedFor = null;
-		if (retakeId) {
-			untrack(resetLocalSources);
-			setMessage('Retake armed. Add matching fresh sources to start.');
+	createEffect(
+		() => props.retakeClipId,
+		(retakeId) => {
+			if (retakeId === currentRetakeClipId) return;
+			currentRetakeClipId = retakeId;
+			autoRetakeStartedFor = null;
+			if (retakeId) {
+				resetLocalSources();
+				setMessage('Retake armed. Add matching fresh sources to start.');
+			}
 		}
-	});
+	);
 
-	createEffect(() => {
-		const retakeId = props.retakeClipId;
-		if (!retakeId || autoRetakeStartedFor === retakeId || !canStart()) return;
-		autoRetakeStartedFor = retakeId;
-		startRequested();
-	});
+	createEffect(
+		() => [props.retakeClipId, canStart()] as const,
+		([retakeId, startable]) => {
+			if (!retakeId || autoRetakeStartedFor === retakeId || !startable) return;
+			autoRetakeStartedFor = retakeId;
+			startRequested();
+		}
+	);
 
-	createEffect(() => {
-		if (sessionState() === 'recording' && !documentPipActive()) {
-			void openDocumentPip();
+	createEffect(
+		() => [sessionState(), documentPipActive()] as const,
+		([state, pipActive]) => {
+			if (state === 'recording' && !pipActive) {
+				void openDocumentPip();
+			}
+			// Stop the main-thread readers the moment the session begins stopping — including
+			// a worker-initiated auto-stop (overrun / source failure), which never routes
+			// through stopRecording(). During 'stopping' the worker drops pushed frames, so
+			// this only avoids wasted main→worker traffic; cleanup still finalizes on 'idle'.
+			if (state === 'stopping') {
+				stopAllReaders();
+			}
+			if (state === 'idle') {
+				cleanupSessionUi();
+			}
 		}
-		// Stop the main-thread readers the moment the session begins stopping — including
-		// a worker-initiated auto-stop (overrun / source failure), which never routes
-		// through stopRecording(). During 'stopping' the worker drops pushed frames, so
-		// this only avoids wasted main→worker traffic; cleanup still finalizes on 'idle'.
-		if (sessionState() === 'stopping') {
-			stopAllReaders();
-		}
-		if (sessionState() === 'idle') {
-			cleanupSessionUi();
-		}
-	});
+	);
 
 	onCleanup(() => {
 		clearCountdown();
