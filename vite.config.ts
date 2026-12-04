@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite-plus';
 import { readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
-import solid from 'vite-plugin-solid';
+import solid from '@solidjs/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import {
