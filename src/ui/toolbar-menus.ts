@@ -1,6 +1,6 @@
 /**
  * Toolbar menu-bar taxonomy (extracted so the IA invariants are unit-testable
- * without rendering the Ark `Menu` portals).
+ * without rendering the `Menu` popovers).
  *
  * IA design D13: the menu bar is the command *taxonomy*, the toolbar holds
  * frequent actions, and every command has exactly one home. Concretely:
@@ -193,7 +193,7 @@ export interface CommandActionsBuildOptions {
  * Build the command-palette (⌘K) action list. Pure — no Solid reactivity, no
  * DOM — so the IA routing/gating invariants (D13: infrequent launchers live in
  * the palette; D12: Audio Cleanup is clip-gated) are unit-testable without
- * opening the Ark `Popover`.
+ * opening the command `Popover`.
  *
  * The launcher strip was collapsed (IA-T1.4), so Audio Cleanup, Auto captions,
  * Translate, Smart reframe, and Remove silences are reachable here.

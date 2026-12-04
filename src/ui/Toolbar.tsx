@@ -1,8 +1,7 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show, type JSX } from 'solid-js';
-import { Portal } from 'solid-js/web';
-import { Menu } from '@ark-ui/solid/menu';
-import { Popover } from '@ark-ui/solid/popover';
-import { ToggleGroup } from '@ark-ui/solid/toggle-group';
+import { Menu } from './components/menu';
+import { Popover } from './components/popover';
+import { ToggleGroup } from './components/toggle-group';
 import {
 	Activity,
 	Command,
@@ -207,8 +206,8 @@ export function Toolbar(props: ToolbarProps) {
 		void action.onSelect();
 		setCommandOpen(false);
 	};
-	const setTimelineModeValues = (details: { value: string[] }) => {
-		const next = new Set(details.value);
+	const setTimelineModeValues = (values: readonly string[]) => {
+		const next = new Set(values);
 		const snapEnabled = next.has('snap');
 		props.onSetTimelineSnapEnabled(snapEnabled);
 		props.onSetTimelineSnapToBeats(snapEnabled && next.has('beat'));
@@ -287,44 +286,42 @@ export function Toolbar(props: ToolbarProps) {
 					<For each={menuBarGroups()}>
 						{(group) => (
 							<Menu.Root
-								onSelect={(details) => runMenuItem(group, details.value)}
-								positioning={{ placement: 'bottom-start', gutter: 6 }}
+								onSelect={(value) => runMenuItem(group, value)}
+								placement="bottom-start"
+								gutter={6}
 							>
 								<Menu.Trigger class="toolbar-menu-item" title={`Open ${group.label} menu`}>
 									{group.label}
 								</Menu.Trigger>
-								<Portal>
-									<Menu.Positioner>
-										<Menu.Content class="command-popover panel toolbar-menu-popover">
-											<For each={group.items}>
-												{(item) =>
-													item.kind === 'separator' ? (
-														<Menu.Separator class="toolbar-menu-separator" />
-													) : (
-														<Menu.Item
-															value={item.id}
-															disabled={item.disabled}
-															class="command-action toolbar-menu-action"
-														>
-															<span>{item.label}</span>
-															<Show when={item.kbd || item.detail}>
-																<small>{item.kbd ?? item.detail}</small>
-															</Show>
-														</Menu.Item>
-													)
-												}
-											</For>
-										</Menu.Content>
-									</Menu.Positioner>
-								</Portal>
+								<Menu.Content class="command-popover panel toolbar-menu-popover">
+									<For each={group.items}>
+										{(item) =>
+											item.kind === 'separator' ? (
+												<Menu.Separator class="toolbar-menu-separator" />
+											) : (
+												<Menu.Item
+													value={item.id}
+													disabled={item.disabled}
+													class="command-action toolbar-menu-action"
+												>
+													<span>{item.label}</span>
+													<Show when={item.kbd || item.detail}>
+														<small>{item.kbd ?? item.detail}</small>
+													</Show>
+												</Menu.Item>
+											)
+										}
+									</For>
+								</Menu.Content>
 							</Menu.Root>
 						)}
 					</For>
 				</nav>
 				<Popover.Root
 					open={commandOpen()}
-					onOpenChange={(details) => setCommandOpen(details.open)}
-					positioning={{ placement: 'bottom-end', gutter: 8 }}
+					onOpenChange={setCommandOpen}
+					placement="bottom-end"
+					gutter={8}
 				>
 					<Popover.Trigger class="command-search" aria-label="Search actions">
 						<Search size={13} aria-hidden="true" />
@@ -332,33 +329,29 @@ export function Toolbar(props: ToolbarProps) {
 						<kbd>{glyphs.mod}</kbd>
 						<kbd>K</kbd>
 					</Popover.Trigger>
-					<Portal>
-						<Popover.Positioner>
-							<Popover.Content class="command-popover" aria-label="Command palette">
-								<header class="command-popover-header">
-									<Command size={14} aria-hidden="true" />
-									<span>Command palette</span>
-								</header>
-								<ul class="command-list">
-									<For each={commandActions()}>
-										{(action) => (
-											<li>
-												<button
-													type="button"
-													class="command-action"
-													disabled={action.disabled}
-													onClick={() => runCommand(action)}
-												>
-													<span>{action.label}</span>
-													<small>{action.detail}</small>
-												</button>
-											</li>
-										)}
-									</For>
-								</ul>
-							</Popover.Content>
-						</Popover.Positioner>
-					</Portal>
+					<Popover.Content class="command-popover" aria-label="Command palette">
+						<header class="command-popover-header">
+							<Command size={14} aria-hidden="true" />
+							<span>Command palette</span>
+						</header>
+						<ul class="command-list">
+							<For each={commandActions()}>
+								{(action) => (
+									<li>
+										<button
+											type="button"
+											class="command-action"
+											disabled={action.disabled}
+											onClick={() => runCommand(action)}
+										>
+											<span>{action.label}</span>
+											<small>{action.detail}</small>
+										</button>
+									</li>
+								)}
+							</For>
+						</ul>
+					</Popover.Content>
 				</Popover.Root>
 			</div>
 			<div class="toolbar-main">
