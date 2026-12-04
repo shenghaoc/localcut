@@ -1,5 +1,5 @@
-import { createEffect, createMemo, onCleanup, onMount } from 'solid-js';
-import { ArrowLeft, BookOpen } from 'lucide-solid';
+import { createEffect, createMemo, onCleanup, onSettled } from 'solid-js';
+import { ArrowLeft, BookOpen } from '@lucide/solid';
 import { Button } from '../../ui/components/button';
 import { DOC_SECTIONS, findDocSection } from './docsManifest';
 import { DocsNav } from './DocsNav';
@@ -26,13 +26,16 @@ export function DocsPage(props: DocsPageProps) {
 	// Index 0 is the guide overview — the manifest is never empty.
 	const section = createMemo(() => findDocSection(props.slug) ?? DOC_SECTIONS[0]!);
 
-	onMount(() => {
+	onSettled(() => {
 		pageRef?.focus();
 	});
 
-	createEffect(() => {
-		document.title = `${section().title} · LocalCut Studio User Guide`;
-	});
+	createEffect(
+		() => section().title,
+		(title) => {
+			document.title = `${title} · LocalCut Studio User Guide`;
+		}
+	);
 	onCleanup(() => {
 		document.title = originalTitle || 'LocalCut Studio';
 	});
@@ -44,7 +47,7 @@ export function DocsPage(props: DocsPageProps) {
 			}}
 			class="docs-page"
 			aria-label="User guide"
-			tabIndex={-1}
+			tabindex={-1}
 			onKeyDown={(event) => {
 				if (event.key === 'Escape') {
 					event.preventDefault();

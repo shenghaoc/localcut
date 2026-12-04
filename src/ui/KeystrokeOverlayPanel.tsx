@@ -168,22 +168,24 @@ export function KeystrokeOverlayPanel(props: KeystrokeOverlayPanelProps) {
 	// Stop manual recording when a capture session begins so the panel listener
 	// and the worker-driven DOM tap never both record the same keys (the disabled
 	// Start button only blocks future starts).
-	createEffect(() => {
-		if (props.captureRecording && recording()) {
-			stopRecording();
+	createEffect(
+		() => props.captureRecording && recording(),
+		(captureTookOver) => {
+			if (captureTookOver) stopRecording();
 		}
-	});
+	);
 
 	// Clear stale state when the landed session id changes so a fresh session
 	// doesn't show events from a previous one.
-	createEffect(() => {
-		const id = props.landedSessionId;
-		if (id !== sidecarSessionId() && source() === 'sidecar') {
+	createEffect(
+		() => props.landedSessionId !== sidecarSessionId() && source() === 'sidecar',
+		(sidecarStale) => {
+			if (!sidecarStale) return;
 			setEntries([]);
 			setSource('manual');
 			setSidecarSessionId(null);
 		}
-	});
+	);
 
 	const handleClose = () => {
 		if (recording()) stopRecording();

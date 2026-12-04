@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vite-plus/test';
-import { createSignal } from 'solid-js';
-import { render } from 'solid-js/web';
+import { createSignal, flush } from 'solid-js';
+import { render } from '@solidjs/web';
 import ScopePanel from '../ui/ScopePanel';
 import {
 	SCOPE_RES_X,
@@ -31,6 +31,14 @@ it('replaces the frame loop on buffer swaps, pauses while collapsed, and cancels
 		const pending = [...frames.values()];
 		frames.clear();
 		for (const callback of pending) callback(0);
+		// A browser runs a microtask checkpoint after rAF callbacks; drain the
+		// staged Solid 2 writes so the DOM assertions see the committed state.
+		flush();
+	};
+	// Signal writes outside a handler are staged until the microtask flush.
+	const set = <T,>(setter: (value: T) => unknown, value: T) => {
+		setter(value);
+		flush();
 	};
 	const buffer = (clipped: number) => {
 		// No concurrent worker is needed here; an ArrayBuffer has the same scope layout
@@ -58,21 +66,21 @@ it('replaces the frame loop on buffer swaps, pauses while collapsed, and cancels
 	expect(frames.size).toBe(1);
 	tick();
 	expect(container.textContent).toContain('10.0% clipped');
-	setSab(buffer(20));
+	set(setSab, buffer(20));
 	expect(frames.size).toBe(1);
 	tick();
 	expect(container.textContent).toContain('20.0% clipped');
-	setCollapsed(true);
+	set(setCollapsed, true);
 	expect(frames.size).toBe(0);
-	setSab(buffer(30));
+	set(setSab, buffer(30));
 	expect(frames.size).toBe(0);
-	setCollapsed(false);
+	set(setCollapsed, false);
 	expect(frames.size).toBe(1);
 	tick();
 	expect(container.textContent).toContain('30.0% clipped');
-	setSab(null);
+	set(setSab, null);
 	expect(frames.size).toBe(0);
-	setSab(buffer(40));
+	set(setSab, buffer(40));
 	expect(frames.size).toBe(1);
 	dispose();
 	dispose = undefined;

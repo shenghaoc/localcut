@@ -1,4 +1,5 @@
-import { createContext, createSignal, createUniqueId, Show, useContext, type JSX } from 'solid-js';
+import { createContext, createSignal, createUniqueId, Show, useContext } from 'solid-js';
+import type { JSX } from '@solidjs/web';
 
 /**
  * Unstyled WAI-ARIA tabs (horizontal): roving tabindex, ArrowLeft/ArrowRight
@@ -48,11 +49,11 @@ function TabsRoot(props: TabsRootProps): JSX.Element {
 		contentId: (value) => props.ids?.content?.(value) ?? `tabs-${id}-content-${value}`
 	};
 	return (
-		<TabsContext.Provider value={ctx}>
+		<TabsContext value={ctx}>
 			<div class={props.class} data-orientation="horizontal">
 				{props.children}
 			</div>
-		</TabsContext.Provider>
+		</TabsContext>
 	);
 }
 
@@ -126,7 +127,7 @@ function TabsTrigger(props: TabsTriggerProps): JSX.Element {
 			id={ctx.triggerId(props.value)}
 			class={props.class}
 			disabled={props.disabled}
-			tabIndex={selected() ? 0 : -1}
+			tabindex={selected() ? 0 : -1}
 			aria-selected={selected() ? 'true' : 'false'}
 			aria-controls={ctx.contentId(props.value)}
 			data-selected={selected() ? '' : undefined}
@@ -155,7 +156,7 @@ function TabsContent(props: TabsContentProps): JSX.Element {
 				role="tabpanel"
 				id={ctx.contentId(props.value)}
 				class={props.class}
-				tabIndex={0}
+				tabindex={0}
 				aria-labelledby={ctx.triggerId(props.value)}
 				data-orientation="horizontal"
 			>

@@ -56,7 +56,7 @@ export function LiveAudioChainPanel(props: LiveAudioChainPanelProps) {
 				class="collapse-header"
 				type="button"
 				onClick={() => setExpanded(!expanded())}
-				aria-expanded={expanded()}
+				aria-expanded={expanded() ? 'true' : 'false'}
 				aria-controls={expanded() ? 'live-audio-chain-body' : undefined}
 			>
 				<span class="panel-title">Live Audio Chain</span>

@@ -1,4 +1,5 @@
-import { For, Show, type JSX } from 'solid-js';
+import { For, Show } from 'solid-js';
+import type { JSX } from '@solidjs/web';
 
 export function secondaryTabId(prefix: string, tab: string): string {
 	return `${prefix}-tab-${tab}`;
@@ -77,7 +78,7 @@ export function SecondaryRailTabs<T extends string>(props: {
 								id={secondaryTabId(props.idPrefix, tab.id)}
 								class="side-rail-secondary-tab"
 								role="tab"
-								tabIndex={props.value === tab.id ? 0 : -1}
+								tabindex={props.value === tab.id ? 0 : -1}
 								aria-selected={props.value === tab.id ? 'true' : 'false'}
 								aria-controls={secondaryPanelId(props.idPrefix, tab.id)}
 								onClick={() => props.onSelect(tab.id)}
@@ -114,7 +115,7 @@ export function SecondaryRailPanel<T extends string>(props: {
 			id={secondaryPanelId(props.idPrefix, props.tab)}
 			class={`side-rail-secondary-panel${props.class ? ` ${props.class}` : ''}`}
 			role="tabpanel"
-			tabIndex={0}
+			tabindex={0}
 			hidden={!active()}
 			aria-labelledby={secondaryTabId(props.idPrefix, props.tab)}
 		>

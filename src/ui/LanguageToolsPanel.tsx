@@ -7,7 +7,7 @@
  * enhancement — hidden when the APIs are absent.
  */
 import { createEffect, createSignal, For, onCleanup, Show, type Component } from 'solid-js';
-import { X, Copy, Check, Languages, FileText } from 'lucide-solid';
+import { X, Copy, Check, Languages, FileText } from '@lucide/solid';
 import { copyToClipboard } from '../lib/clipboard';
 import { Button } from './components/button';
 import type { TranslationControllerState } from './language-tools/translation-controller';
@@ -73,7 +73,6 @@ function createFieldCopier(markCopiedField: (field: string) => void) {
 
 export const LanguageToolsPanel: Component<LanguageToolsPanelProps> = (props) => {
 	let panelRef: HTMLElement | undefined;
-	const [selectedTrackId, setSelectedTrackId] = createSignal<string>('');
 	const [targetLang, setTargetLang] = createSignal<'auto' | 'zh' | 'en'>('auto');
 	const [copiedField, setCopiedField] = createSignal<string | null>(null);
 	const markCopiedField = createCopiedFieldFeedback(setCopiedField);
@@ -85,18 +84,33 @@ export const LanguageToolsPanel: Component<LanguageToolsPanelProps> = (props) =>
 		return a === 'available' || a === 'downloadable' || a === 'downloading';
 	};
 
-	createEffect(() => {
-		if (props.open) {
-			if (!embedded()) requestAnimationFrame(() => panelRef?.focus());
-			// Default to first track if none selected
-			if (!selectedTrackId() && props.captionTracks.length > 0) {
-				setSelectedTrackId(props.captionTracks[0].id);
-			}
-			// Default to auto-detect when the detector is usable; otherwise the
-			// user must pick a target explicitly.
-			setTargetLang(detectorUsable() ? 'auto' : 'en');
+	// Writable derived signal: defaults to the first caption track while the
+	// panel is open and nothing is selected yet. Once the user (or the default)
+	// picks a track, `prev` short-circuits, so the choice persists across
+	// close/reopen and caption-track changes.
+	const [selectedTrackId, setSelectedTrackId] = createSignal<string>(
+		(prev: string | undefined) => prev || (props.open ? (props.captionTracks[0]?.id ?? '') : '')
+	);
+
+	createEffect(
+		() => props.open && !embedded(),
+		(focusPanel) => {
+			if (!focusPanel) return;
+			const frame = requestAnimationFrame(() => panelRef?.focus());
+			return () => cancelAnimationFrame(frame);
 		}
-	});
+	);
+
+	// Default to auto-detect when the detector is usable; otherwise the user
+	// must pick a target explicitly. Reapplied on open and when detector
+	// availability changes.
+	createEffect(
+		() => (props.open ? detectorUsable() : null),
+		(usable) => {
+			if (usable === null) return;
+			setTargetLang(usable ? 'auto' : 'en');
+		}
+	);
 
 	const translateJob = () => props.translationState.job;
 	const draftJob = () => props.draftState.job;
@@ -141,7 +155,7 @@ export const LanguageToolsPanel: Component<LanguageToolsPanelProps> = (props) =>
 				role={embedded() ? 'region' : 'dialog'}
 				aria-modal={embedded() ? undefined : 'true'}
 				aria-labelledby="language-tools-panel-title"
-				tabIndex={-1}
+				tabindex={-1}
 				onKeyDown={(e) => {
 					if (embedded()) return;
 					if (e.key === 'Escape') props.onClose();

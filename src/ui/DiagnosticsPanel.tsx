@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
-import { Clipboard, RefreshCw, X } from 'lucide-solid';
+import { Clipboard, RefreshCw, X } from '@lucide/solid';
 import type {
 	DiagnosticSnapshot,
 	DiagnosticSourceInput,
@@ -56,11 +56,12 @@ export function DiagnosticsPanel(props: DiagnosticsPanelProps) {
 	let panelRef: HTMLElement | undefined;
 	const [copyStatus, setCopyStatus] = createSignal<string | null>(null);
 
-	createEffect(() => {
-		if (props.open) {
-			requestAnimationFrame(() => panelRef?.focus());
+	createEffect(
+		() => props.open,
+		(open) => {
+			if (open) requestAnimationFrame(() => panelRef?.focus());
 		}
-	});
+	);
 	const reportText = createMemo(() => {
 		const snapshot = props.snapshot;
 		if (!snapshot) return '';
@@ -83,7 +84,7 @@ export function DiagnosticsPanel(props: DiagnosticsPanelProps) {
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="diagnostics-panel-title"
-				tabIndex={-1}
+				tabindex={-1}
 				onKeyDown={(e) => {
 					if (e.key === 'Escape') {
 						props.onClose();

@@ -160,7 +160,7 @@ export function BeatPanel(props: BeatPanelProps) {
 										type="button"
 										class={`beat-panel-toggle${isEnabled() ? ' is-active' : ''}`}
 										onClick={() => props.onToggleSource(source.sourceId, !isEnabled())}
-										aria-pressed={isEnabled()}
+										aria-pressed={isEnabled() ? 'true' : 'false'}
 										aria-label={`${isEnabled() ? 'Hide' : 'Show'} beat grid for ${source.fileName}`}
 										title={isEnabled() ? 'Hide beats' : 'Show beats'}
 										disabled={!result()}
@@ -202,7 +202,7 @@ export function BeatPanel(props: BeatPanelProps) {
 							onClick={() => props.onAutoCut('split')}
 							disabled={autoCutDisabled()}
 							title={autoCutTooltip() || 'Split clips at beats'}
-							aria-disabled={autoCutDisabled()}
+							aria-disabled={autoCutDisabled() ? 'true' : 'false'}
 						>
 							Split at beats
 						</button>
@@ -212,7 +212,7 @@ export function BeatPanel(props: BeatPanelProps) {
 							onClick={() => props.onAutoCut('align')}
 							disabled={autoCutDisabled()}
 							title={autoCutTooltip() || 'Align clips to beats'}
-							aria-disabled={autoCutDisabled()}
+							aria-disabled={autoCutDisabled() ? 'true' : 'false'}
 						>
 							Align to beats
 						</button>

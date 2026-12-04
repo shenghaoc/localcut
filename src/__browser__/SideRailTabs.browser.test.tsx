@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vite-plus/test';
-import { render } from 'solid-js/web';
+import { render } from '@solidjs/web';
 import { createSignal, For } from 'solid-js';
 import { Tabs } from '../ui/components/tabs';
 import '../global.css';

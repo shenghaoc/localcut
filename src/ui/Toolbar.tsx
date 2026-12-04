@@ -1,4 +1,5 @@
-import { createMemo, createSignal, For, onCleanup, onMount, Show, type JSX } from 'solid-js';
+import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
+import type { JSX } from '@solidjs/web';
 import { Menu } from './components/menu';
 import { Popover } from './components/popover';
 import { ToggleGroup } from './components/toggle-group';
@@ -20,7 +21,7 @@ import {
 	SkipBack,
 	SkipForward,
 	Undo2
-} from 'lucide-solid';
+} from '@lucide/solid';
 import { cn } from '../lib/utils';
 import { Button } from './components/button';
 import type { CapabilityTier } from './capabilities';
@@ -151,7 +152,7 @@ export function Toolbar(props: ToolbarProps) {
 	const openCommandPalette = () => {
 		setCommandOpen(true);
 	};
-	onMount(() => {
+	onSettled(() => {
 		const handler = (event: KeyboardEvent) => {
 			if (event.defaultPrevented) return;
 			const mod = event.metaKey || event.ctrlKey;
@@ -167,7 +168,7 @@ export function Toolbar(props: ToolbarProps) {
 			openCommandPalette();
 		};
 		window.addEventListener('keydown', handler);
-		onCleanup(() => window.removeEventListener('keydown', handler));
+		return () => window.removeEventListener('keydown', handler);
 	});
 	const sourceFormatLabel = () => {
 		const video = props.metadata?.video;
@@ -386,7 +387,7 @@ export function Toolbar(props: ToolbarProps) {
 						title={props.metadata?.fileName ?? 'Drop or import a file to get started'}
 					>
 						<Show when={props.metadata} fallback="Drop or import a file to get started">
-							{(meta) => meta().fileName}
+							{(meta) => <>{meta().fileName}</>}
 						</Show>
 					</span>
 					<span class="source-format">{sourceFormatLabel()}</span>
@@ -456,7 +457,7 @@ export function Toolbar(props: ToolbarProps) {
 							onClick={() => props.onToggleLoop()}
 							disabled={transportDisabled()}
 							aria-label="Loop playback"
-							aria-pressed={props.loop()}
+							aria-pressed={props.loop() ? 'true' : 'false'}
 							title={
 								props.loop() ? 'Loop: on (replays at the end)' : 'Loop: off (stops at the end)'
 							}

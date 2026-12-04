@@ -1,5 +1,5 @@
-import { createEffect, createSignal, Show, For } from 'solid-js';
-import { Mic, BarChart3, Shield, AlertTriangle } from 'lucide-solid';
+import { createSignal, Show, For } from 'solid-js';
+import { Mic, BarChart3, Shield, AlertTriangle } from '@lucide/solid';
 import { AudioInsertRow } from './AudioInsertRow';
 import { Button } from './components/button';
 import { RailEmpty } from './RailEmpty';
@@ -102,15 +102,16 @@ export function voiceCleanupLatencyBudget(sampleRate: number): ReadonlyArray<{
 
 export function VoiceCleanupPanel(props: VoiceCleanupPanelProps) {
 	const [expanded, setExpanded] = createSignal(props.initiallyExpanded ?? false);
-	const [customTargetLufs, setCustomTargetLufs] = createSignal(-14);
-	const [useCustomTarget, setUseCustomTarget] = createSignal(false);
-
-	createEffect(() => {
+	// Writable derived signals: both follow the persisted target when it changes
+	// (a custom value also becomes the custom field's value); the custom toggle
+	// and field write them directly in between.
+	const [customTargetLufs, setCustomTargetLufs] = createSignal((prev: number | undefined) => {
 		const target = props.settings.normalisationTargetLufs;
-		const custom = isCustomLufsTarget(target);
-		setUseCustomTarget(custom);
-		if (custom) setCustomTargetLufs(target);
+		return isCustomLufsTarget(target) ? target : (prev ?? -14);
 	});
+	const [useCustomTarget, setUseCustomTarget] = createSignal(() =>
+		isCustomLufsTarget(props.settings.normalisationTargetLufs)
+	);
 
 	const currentTarget = () =>
 		useCustomTarget() ? customTargetLufs() : props.settings.normalisationTargetLufs;
@@ -147,7 +148,7 @@ export function VoiceCleanupPanel(props: VoiceCleanupPanelProps) {
 				class="collapse-header"
 				type="button"
 				onClick={() => setExpanded(!expanded())}
-				aria-expanded={expanded()}
+				aria-expanded={expanded() ? 'true' : 'false'}
 				aria-controls={expanded() ? 'voice-cleanup-body' : undefined}
 			>
 				<span class="panel-title">Voice Cleanup</span>

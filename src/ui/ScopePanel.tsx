@@ -72,23 +72,24 @@ export default function ScopePanel(props: ScopePanelProps) {
 	});
 
 	let rafHandle: number | null = null;
-	createEffect(() => {
-		// Re-arm whenever collapsed state flips or SAB swaps.
-		const collapsed = props.collapsed();
-		// This effect cancels and replaces the loop when the buffer changes.
-		const staticView = sabView();
-		if (rafHandle !== null) {
-			cancelAnimationFrame(rafHandle);
-			rafHandle = null;
-		}
-		if (collapsed || !staticView) return;
+	// Re-arm whenever collapsed state flips or SAB swaps. Each run cancels and
+	// replaces the loop when the buffer changes.
+	createEffect(
+		() => [props.collapsed(), sabView()] as const,
+		([collapsed, staticView]) => {
+			if (rafHandle !== null) {
+				cancelAnimationFrame(rafHandle);
+				rafHandle = null;
+			}
+			if (collapsed || !staticView) return;
 
-		const tick = () => {
-			paintFrame(staticView);
+			const tick = () => {
+				paintFrame(staticView);
+				rafHandle = requestAnimationFrame(tick);
+			};
 			rafHandle = requestAnimationFrame(tick);
-		};
-		rafHandle = requestAnimationFrame(tick);
-	});
+		}
+	);
 
 	onCleanup(() => {
 		if (rafHandle !== null) cancelAnimationFrame(rafHandle);
@@ -142,8 +143,7 @@ export default function ScopePanel(props: ScopePanelProps) {
 
 	return (
 		<section
-			class="scope-panel"
-			classList={{ 'scope-panel--collapsed': props.collapsed() }}
+			class={['scope-panel', { 'scope-panel--collapsed': props.collapsed() }]}
 			role="region"
 			aria-label="Video scopes"
 		>
@@ -151,7 +151,7 @@ export default function ScopePanel(props: ScopePanelProps) {
 				<button
 					class="scope-panel__toggle"
 					onClick={() => props.setCollapsed(!props.collapsed())}
-					aria-expanded={!props.collapsed()}
+					aria-expanded={!props.collapsed() ? 'true' : 'false'}
 					aria-controls={!props.collapsed() ? 'scope-panel-grid' : undefined}
 				>
 					Scopes <span class="text-xs text-muted-foreground font-normal">(Experimental)</span>{' '}
@@ -223,7 +223,7 @@ interface ScopeViewProps {
 
 function ScopeView(props: ScopeViewProps) {
 	return (
-		<div class="scope-view" classList={{ 'scope-view--fullscreen': props.fullscreen }}>
+		<div class={['scope-view', { 'scope-view--fullscreen': props.fullscreen }]}>
 			<div class="scope-view__header">
 				<span class="scope-view__label">{props.label}</span>
 				<button

@@ -1,5 +1,5 @@
 import { For, Show, createEffect } from 'solid-js';
-import { CheckCircle2, CircleAlert, X } from 'lucide-solid';
+import { CheckCircle2, CircleAlert, X } from '@lucide/solid';
 import type { CapabilityFeatureInfo, CapabilityTier } from './capabilities';
 import type { CapabilityProbeResult } from '../protocol';
 import { Button } from './components/button';
@@ -23,11 +23,12 @@ interface CapabilityPanelProps {
 export function CapabilityPanel(props: CapabilityPanelProps) {
 	let panelRef: HTMLElement | undefined;
 
-	createEffect(() => {
-		if (props.open) {
-			requestAnimationFrame(() => panelRef?.focus());
+	createEffect(
+		() => props.open,
+		(open) => {
+			if (open) requestAnimationFrame(() => panelRef?.focus());
 		}
-	});
+	);
 	return (
 		<Show when={props.open}>
 			<div class="capability-backdrop" onClick={() => props.onClose()} aria-hidden="true" />
@@ -37,7 +38,7 @@ export function CapabilityPanel(props: CapabilityPanelProps) {
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="capability-panel-title"
-				tabIndex={-1}
+				tabindex={-1}
 				onKeyDown={(e) => {
 					if (e.key === 'Escape') {
 						props.onClose();

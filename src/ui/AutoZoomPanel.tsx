@@ -4,7 +4,7 @@
  *  lets the user apply or skip each proposal.
  */
 
-import { createSignal, createEffect, Show, Index } from 'solid-js';
+import { createSignal, createEffect, For, Show } from 'solid-js';
 import {
 	clusterEvents,
 	applyProposal,
@@ -76,43 +76,45 @@ export function AutoZoomPanel(props: AutoZoomPanelProps) {
 	const [params, setParams] = createSignal<AutoZoomParams>({ ...DEFAULT_AUTO_ZOOM_PARAMS });
 
 	// Load event log when ref changes
-	createEffect(() => {
-		const ref = props.sessionEventLogRef;
-		if (!ref) {
-			setEntries([]);
-			setProposals([]);
-			return;
-		}
-
-		setLoading(true);
-		setError(null);
-
-		void (async () => {
-			try {
-				const root = await navigator.storage.getDirectory();
-				const parts = ref.opfsPath.split('/');
-				let dir = root;
-				for (const part of parts.slice(0, -1)) {
-					dir = await dir.getDirectoryHandle(part);
-				}
-				const fileName = parts[parts.length - 1]!;
-				const fileHandle = await dir.getFileHandle(fileName);
-				const file = await fileHandle.getFile();
-				const text = await file.text();
-				const parsed = parseLoadedEvents(text, ref, props.sourceWidth, props.sourceHeight);
-				if (parsed) {
-					setEntries(parsed);
-					setProposals(clusterEvents(parsed, params(), props.clipStartUs ?? 0));
-				} else {
-					setError('Invalid event log format');
-				}
-			} catch {
-				setError('No event log available for this clip.');
-			} finally {
-				setLoading(false);
+	createEffect(
+		() => props.sessionEventLogRef,
+		(ref) => {
+			if (!ref) {
+				setEntries([]);
+				setProposals([]);
+				return;
 			}
-		})();
-	});
+
+			setLoading(true);
+			setError(null);
+
+			void (async () => {
+				try {
+					const root = await navigator.storage.getDirectory();
+					const parts = ref.opfsPath.split('/');
+					let dir = root;
+					for (const part of parts.slice(0, -1)) {
+						dir = await dir.getDirectoryHandle(part);
+					}
+					const fileName = parts[parts.length - 1]!;
+					const fileHandle = await dir.getFileHandle(fileName);
+					const file = await fileHandle.getFile();
+					const text = await file.text();
+					const parsed = parseLoadedEvents(text, ref, props.sourceWidth, props.sourceHeight);
+					if (parsed) {
+						setEntries(parsed);
+						setProposals(clusterEvents(parsed, params(), props.clipStartUs ?? 0));
+					} else {
+						setError('Invalid event log format');
+					}
+				} catch {
+					setError('No event log available for this clip.');
+				} finally {
+					setLoading(false);
+				}
+			})();
+		}
+	);
 
 	const handleRecluster = () => {
 		const e = entries();
@@ -259,7 +261,7 @@ export function AutoZoomPanel(props: AutoZoomPanelProps) {
 					</button>
 
 					<div class="proposal-list">
-						<Index each={proposals()}>
+						<For each={proposals()} keyed={false}>
 							{(proposal, index) => (
 								<div class={`proposal-item proposal-item--${proposal().status}`}>
 									<span class="proposal-time">{formatTime(proposal().cluster.startUs)}</span>
@@ -283,7 +285,7 @@ export function AutoZoomPanel(props: AutoZoomPanelProps) {
 									<button
 										type="button"
 										onClick={() => handleSkip(proposal())}
-										aria-pressed={proposal().status === 'skipped'}
+										aria-pressed={proposal().status === 'skipped' ? 'true' : 'false'}
 										aria-label={
 											proposal().status === 'skipped'
 												? `Unskip proposal ${index + 1}`
@@ -294,7 +296,7 @@ export function AutoZoomPanel(props: AutoZoomPanelProps) {
 									</button>
 								</div>
 							)}
-						</Index>
+						</For>
 					</div>
 				</Show>
 

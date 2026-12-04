@@ -1,4 +1,4 @@
-import { createEffect, onMount } from 'solid-js';
+import { createEffect } from 'solid-js';
 import type { WaveformPeaks } from '../protocol';
 
 interface WaveformProps {
@@ -11,18 +11,17 @@ interface WaveformProps {
 export function Waveform(props: WaveformProps) {
 	let canvas: HTMLCanvasElement | undefined;
 
-	function paint() {
+	function paint(peaks: WaveformPeaks | null, width: number, height: number) {
 		const el = canvas;
 		if (!el) return;
 		const ctx = el.getContext('2d');
 		if (!ctx) return;
-		const w = Math.max(1, props.width);
-		const h = Math.max(1, props.height);
+		const w = Math.max(1, width);
+		const h = Math.max(1, height);
 		el.width = w;
 		el.height = h;
 		ctx.clearRect(0, 0, w, h);
 
-		const peaks = props.peaks;
 		if (!peaks || peaks.length < 2) return;
 
 		const buckets = peaks.length / 2;
@@ -39,8 +38,12 @@ export function Waveform(props: WaveformProps) {
 		}
 	}
 
-	onMount(paint);
-	createEffect(paint);
+	// The first effect run happens after the canvas ref is assigned, so it also
+	// covers the initial paint.
+	createEffect(
+		() => [props.peaks, props.width, props.height] as const,
+		([peaks, width, height]) => paint(peaks, width, height)
+	);
 
 	return (
 		<canvas

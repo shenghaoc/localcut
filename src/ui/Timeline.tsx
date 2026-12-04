@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
 import { ToggleGroup } from './components/toggle-group';
 import {
 	Film,
@@ -13,7 +13,7 @@ import {
 	ZoomIn,
 	ZoomOut,
 	Diamond
-} from 'lucide-solid';
+} from '@lucide/solid';
 import { TimelineClip } from './TimelineClip';
 import { TimelineTrack } from './TimelineTrack';
 import { ASSET_DRAG_MIME } from './MediaBin';
@@ -528,19 +528,19 @@ export function Timeline(props: TimelineProps) {
 		props.onPlaceAsset(sourceId, trackId, Math.max(0, start));
 	}
 
-	onMount(() => {
+	onSettled(() => {
 		const onZoom = (event: Event) => {
 			const detail = (event as CustomEvent<{ direction: 1 | -1 }>).detail;
 			zoomBy(detail?.direction === 1 ? 1.25 : 0.8);
 		};
 		window.addEventListener('localcut-timeline-zoom', onZoom);
-		onCleanup(() => {
+		return () => {
 			window.removeEventListener('localcut-timeline-zoom', onZoom);
 			if (zoomRaf !== null) cancelAnimationFrame(zoomRaf);
 			cleanupScrubListeners?.();
 			cleanupMarqueeListeners?.();
 			cleanupTransitionListeners?.();
-		});
+		};
 	});
 
 	return (
@@ -829,7 +829,7 @@ export function Timeline(props: TimelineProps) {
 								style={{ width: `${contentWidth()}px` }}
 								onPointerDown={onScrubPointerDown}
 								onKeyDown={onScrubKeyDown}
-								tabIndex={0}
+								tabindex={0}
 								role="slider"
 								aria-roledescription="timeline seek control"
 								aria-label="Timeline"

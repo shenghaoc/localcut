@@ -1,6 +1,6 @@
 import { createSignal, For, Show } from 'solid-js';
 import { Popover } from './components/popover';
-import { FolderArchive, FolderInput, FolderOutput } from 'lucide-solid';
+import { FolderArchive, FolderInput, FolderOutput } from '@lucide/solid';
 import { Button, buttonVariants } from './components/button';
 import { isAbortError } from '../lib/abort-error';
 import { errorMessage } from '../lib/error-message';

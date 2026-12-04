@@ -1,6 +1,6 @@
 import { formatIsoForDisplay, isIsoTimestamp } from '../time';
-import { createEffect, createMemo, createSignal, For, on, Show } from 'solid-js';
-import { Trash2 } from 'lucide-solid';
+import { createMemo, createSignal, For, Show } from 'solid-js';
+import { Trash2 } from '@lucide/solid';
 import { TRANSCRIPT_WINDOW_RADIUS, computeSegmentWindow } from './transcript-window';
 import type {
 	CaptionAnimStylePresetSnapshot,
@@ -144,7 +144,9 @@ export function TranscriptPanel(props: TranscriptPanelProps) {
 			null
 		);
 	});
-	const [draftText, setDraftText] = createSignal('');
+	// Writable derived signal: resets to the active segment's text whenever the
+	// active segment changes; typing writes it directly in between.
+	const [draftText, setDraftText] = createSignal(() => activeSegment()?.text ?? '');
 
 	// Memoize the selection as a Set so per-row membership is O(1) instead of an
 	// O(segments × selection) `Array.includes` scan during render.
@@ -185,10 +187,13 @@ export function TranscriptPanel(props: TranscriptPanelProps) {
 	// active/playhead-centered window (B5 windowing would otherwise make distant
 	// rows unreachable in a long SRT/WebVTT import). Cleared whenever the selection
 	// or active track changes so selecting a segment recenters the view.
-	const [viewAnchor, setViewAnchor] = createSignal<number | null>(null);
-	createEffect(
-		on([() => props.selectedSegmentIds[0], () => activeTrack()?.id], () => setViewAnchor(null))
-	);
+	// Writable derived signal: the compute tracks the selection and the active
+	// track, so any change resets the anchor to null; paging writes it directly.
+	const [viewAnchor, setViewAnchor] = createSignal<number | null>(() => {
+		void props.selectedSegmentIds[0];
+		void activeTrack()?.id;
+		return null;
+	});
 	const windowCenter = createMemo(() => viewAnchor() ?? activeSegmentIndex());
 	const segmentWindow = createMemo(() =>
 		computeSegmentWindow(activeTrack()?.segments.length ?? 0, windowCenter())
@@ -237,10 +242,6 @@ export function TranscriptPanel(props: TranscriptPanelProps) {
 		return tracks
 			.filter((entry) => entry.track.id !== latest.track.id)
 			.map((entry) => entry.track.id);
-	});
-
-	createEffect(() => {
-		setDraftText(activeSegment()?.text ?? '');
 	});
 
 	function toggleSegment(segmentId: string, checked: boolean): void {
@@ -349,29 +350,30 @@ export function TranscriptPanel(props: TranscriptPanelProps) {
 				</Show>
 
 				<div class="transcript-track-list">
-					<For each={props.captionTracks}>
+					{/* Keyed by id: every worker snapshot rebuilds the track objects. */}
+					<For each={props.captionTracks} keyed={(track) => track.id}>
 						{(track) => {
-							const info = () => generatedTrackInfo(track);
+							const info = () => generatedTrackInfo(track());
 							return (
 								<div
-									class={`transcript-track-card${activeTrack()?.id === track.id ? ' is-active' : ''}`}
+									class={`transcript-track-card${activeTrack()?.id === track().id ? ' is-active' : ''}`}
 								>
 									<button
 										type="button"
 										class="transcript-track-main"
 										onClick={() => {
-											props.onSelectTrack(track.id);
-											props.onSelectSegmentIds(track.segments[0] ? [track.segments[0].id] : []);
+											props.onSelectTrack(track().id);
+											props.onSelectSegmentIds(track().segments[0] ? [track().segments[0].id] : []);
 										}}
 									>
 										<span class="transcript-track-name">
-											{track.name}
+											{track().name}
 											<Show when={info()}>
 												<span class="transcript-track-chip">{info()!.label}</span>
 											</Show>
 										</span>
 										<span class="transcript-track-meta">
-											{trackMeta(track)} · {trackDuration(track)}
+											{trackMeta(track())} · {trackDuration(track())}
 										</span>
 										<Show when={info()}>
 											{(generated) => (
@@ -382,9 +384,9 @@ export function TranscriptPanel(props: TranscriptPanelProps) {
 									<button
 										type="button"
 										class="transcript-icon-button danger"
-										title={`Delete ${track.name}`}
-										aria-label={`Delete ${track.name}`}
-										onClick={() => props.onDeleteTrack(track.id)}
+										title={`Delete ${track().name}`}
+										aria-label={`Delete ${track().name}`}
+										onClick={() => props.onDeleteTrack(track().id)}
 									>
 										<Trash2 size={14} aria-hidden="true" />
 									</button>
@@ -509,18 +511,19 @@ export function TranscriptPanel(props: TranscriptPanelProps) {
 												Show {segmentWindow().before} earlier
 											</button>
 										</Show>
-										<For each={visibleSegments()}>
+										{/* Keyed by id: every worker snapshot rebuilds the segment objects. */}
+										<For each={visibleSegments()} keyed={(segment) => segment.id}>
 											{(segment, index) => (
 												<div
-													class={`transcript-row${selectedIdSet().has(segment.id) ? ' is-selected' : ''}`}
+													class={`transcript-row${selectedIdSet().has(segment().id) ? ' is-selected' : ''}`}
 												>
 													<input
 														class="transcript-row-select"
 														type="checkbox"
 														aria-label={`Select segment ${segmentWindow().start + index() + 1}`}
-														checked={selectedIdSet().has(segment.id)}
+														checked={selectedIdSet().has(segment().id)}
 														onChange={(event) =>
-															toggleSegment(segment.id, event.currentTarget.checked)
+															toggleSegment(segment().id, event.currentTarget.checked)
 														}
 													/>
 													<button
@@ -528,18 +531,18 @@ export function TranscriptPanel(props: TranscriptPanelProps) {
 														class="transcript-row-main"
 														onClick={() => {
 															props.onSelectTrack(track().id);
-															props.onSelectSegmentIds([segment.id]);
-															setDraftText(segment.text);
+															props.onSelectSegmentIds([segment().id]);
+															setDraftText(segment().text);
 														}}
 													>
 														<span class="transcript-row-index">
 															#{segmentWindow().start + index() + 1}
 														</span>
 														<span class="transcript-time">
-															{formatTime(segment.start)} -{' '}
-															{formatTime(segment.start + segment.duration)}
+															{formatTime(segment().start)} -{' '}
+															{formatTime(segment().start + segment().duration)}
 														</span>
-														<span class="transcript-text">{segment.text}</span>
+														<span class="transcript-text">{segment().text}</span>
 													</button>
 												</div>
 											)}

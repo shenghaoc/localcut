@@ -1,6 +1,6 @@
-import { createEffect, createMemo, createSignal, For, Show, untrack } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 import { Popover } from './components/popover';
-import { Copy, Download, ListPlus, Save } from 'lucide-solid';
+import { Copy, Download, ListPlus, Save } from '@lucide/solid';
 import { Button, buttonVariants } from './components/button';
 import { copyToClipboard } from '../lib/clipboard';
 import { isAbortError } from '../lib/abort-error';
@@ -117,7 +117,12 @@ export function ExportDialog(props: ExportDialogProps) {
 	const [settings, setSettings] = createSignal<ExportSettings>(defaultSettings('quality'));
 	const [useRange, setUseRange] = createSignal(false);
 	const [rangeStart, setRangeStart] = createSignal(0);
-	const [rangeEnd, setRangeEnd] = createSignal(0);
+	const [rangeEndInput, setRangeEnd] = createSignal(0);
+	// An out point of 0 (or less) means "to the end of the timeline". Normalize
+	// at read time so it follows the duration until the user sets one, instead
+	// of an effect writing the duration back into the signal.
+	const rangeEnd = () =>
+		rangeEndInput() > 0 ? rangeEndInput() : Math.max(0, props.timelineDuration);
 	const [rangeMode, setRangeMode] = createSignal<'full' | 'range' | 'markers'>('full');
 	const [selectedPresetId, setSelectedPresetId] = createSignal<string | null>(null);
 	const [savingPreset, setSavingPreset] = createSignal(false);
@@ -162,64 +167,64 @@ export function ExportDialog(props: ExportDialogProps) {
 		return resolvePlatformPresetCodec(preset, probe);
 	});
 
-	createEffect(() => {
-		if (props.exporting || props.error || props.lastResult || props.warnings.length > 0)
-			setOpen(true);
-	});
-
-	createEffect(() => {
-		if (!open()) return;
-		props.onProbe();
-	});
-
-	createEffect(() => {
-		const incoming = props.initialSettings;
-		if (!incoming) return;
-		setSettings(incoming);
-		if (incoming.range) {
-			setUseRange(true);
-			setRangeMode('range');
-			setRangeStart(incoming.range.startS);
-			setRangeEnd(incoming.range.endS);
-		} else {
-			setUseRange(false);
-			setRangeMode('full');
-			setRangeStart(0);
-			setRangeEnd(untrack(() => props.timelineDuration));
+	createEffect(
+		() => Boolean(props.exporting || props.error || props.lastResult || props.warnings.length > 0),
+		(active) => {
+			if (active) setOpen(true);
 		}
+	);
+
+	createEffect(open, (isOpen) => {
+		if (isOpen) props.onProbe();
 	});
 
-	createEffect(() => {
-		const supported = effectiveSupportedCodecs();
+	// A full-range seed writes 0, which `rangeEnd()` reads as the timeline end.
+	createEffect(
+		() => props.initialSettings,
+		(incoming) => {
+			if (!incoming) return;
+			setSettings(incoming);
+			if (incoming.range) {
+				setUseRange(true);
+				setRangeMode('range');
+				setRangeStart(incoming.range.startS);
+				setRangeEnd(incoming.range.endS);
+			} else {
+				setUseRange(false);
+				setRangeMode('full');
+				setRangeStart(0);
+				setRangeEnd(0);
+			}
+		}
+	);
+
+	// Check the codec inside the functional setter: it sees settings written
+	// earlier in the same flush (e.g. by the initialSettings effect above), while
+	// a plain `settings()` read would still return the previous value.
+	createEffect(effectiveSupportedCodecs, (supported) => {
 		if (supported.length === 0) return;
-		const current = untrack(settings);
-		if (
-			supported.some(
-				(entry) => entry.codec === current.codec && entry.container === current.container
-			)
-		) {
-			return;
-		}
-		const fallback = supported[0]!;
-		setSettings((existing) => ({
-			...existing,
-			codec: fallback.codec,
-			container: fallback.container
-		}));
-		setSelectedPresetId(null);
+		let fellBack = false;
+		setSettings((existing) => {
+			if (
+				supported.some(
+					(entry) => entry.codec === existing.codec && entry.container === existing.container
+				)
+			) {
+				return existing;
+			}
+			const fallback = supported[0]!;
+			fellBack = true;
+			return { ...existing, codec: fallback.codec, container: fallback.container };
+		});
+		if (fellBack) setSelectedPresetId(null);
 	});
 
-	createEffect(() => {
-		const duration = props.timelineDuration;
-		if (duration > 0 && rangeEnd() <= 0) {
-			setRangeEnd(duration);
+	createEffect(
+		() => !props.interpolationExportAvailable && Boolean(settings().interpolation),
+		(unavailable) => {
+			if (unavailable) setSettings((current) => ({ ...current, interpolation: undefined }));
 		}
-	});
-
-	createEffect(() => {
-		if (props.interpolationExportAvailable || !settings().interpolation) return;
-		setSettings((current) => ({ ...current, interpolation: undefined }));
-	});
+	);
 
 	const handleOpenChange = (next: boolean) => {
 		if (!next && props.exporting) return;
@@ -368,11 +373,12 @@ export function ExportDialog(props: ExportDialogProps) {
 							}}
 						>
 							<option value="">Custom</option>
-							<For each={props.presets}>
+							{/* Keyed by id: App rebuilds the preset objects on every update. */}
+							<For each={props.presets} keyed={(preset) => preset.id}>
 								{(preset) => (
-									<option value={preset.id}>
-										{preset.name}
-										{preset.builtIn ? '' : ' *'}
+									<option value={preset().id}>
+										{preset().name}
+										{preset().builtIn ? '' : ' *'}
 									</option>
 								)}
 							</For>
@@ -437,7 +443,7 @@ export function ExportDialog(props: ExportDialogProps) {
 					<button
 						type="button"
 						class={`segmented-btn${settings().preset === 'quality' ? ' is-active' : ''}`}
-						aria-pressed={settings().preset === 'quality'}
+						aria-pressed={settings().preset === 'quality' ? 'true' : 'false'}
 						disabled={props.exporting}
 						onClick={() => {
 							applyPreset('quality');
@@ -449,7 +455,7 @@ export function ExportDialog(props: ExportDialogProps) {
 					<button
 						type="button"
 						class={`segmented-btn${settings().preset === 'fast' ? ' is-active' : ''}`}
-						aria-pressed={settings().preset === 'fast'}
+						aria-pressed={settings().preset === 'fast' ? 'true' : 'false'}
 						disabled={props.exporting}
 						onClick={() => {
 							applyPreset('fast');
@@ -471,7 +477,7 @@ export function ExportDialog(props: ExportDialogProps) {
 								<button
 									type="button"
 									class={`segmented-btn${settings().codec === entry.codec ? ' is-active' : ''}`}
-									aria-pressed={settings().codec === entry.codec}
+									aria-pressed={settings().codec === entry.codec ? 'true' : 'false'}
 									disabled={props.exporting || !supported()}
 									title={
 										supported()
@@ -667,7 +673,7 @@ export function ExportDialog(props: ExportDialogProps) {
 					<button
 						type="button"
 						class={`segmented-btn${rangeMode() === 'full' ? ' is-active' : ''}`}
-						aria-pressed={rangeMode() === 'full'}
+						aria-pressed={rangeMode() === 'full' ? 'true' : 'false'}
 						disabled={props.exporting}
 						onClick={() => {
 							setRangeMode('full');
@@ -680,7 +686,7 @@ export function ExportDialog(props: ExportDialogProps) {
 					<button
 						type="button"
 						class={`segmented-btn${rangeMode() === 'range' ? ' is-active' : ''}`}
-						aria-pressed={rangeMode() === 'range'}
+						aria-pressed={rangeMode() === 'range' ? 'true' : 'false'}
 						disabled={props.exporting || props.timelineDuration <= 0}
 						onClick={() => {
 							setRangeMode('range');
@@ -694,7 +700,7 @@ export function ExportDialog(props: ExportDialogProps) {
 						<button
 							type="button"
 							class={`segmented-btn${rangeMode() === 'markers' ? ' is-active' : ''}`}
-							aria-pressed={rangeMode() === 'markers'}
+							aria-pressed={rangeMode() === 'markers' ? 'true' : 'false'}
 							disabled={props.exporting}
 							onClick={() => {
 								setRangeMode('markers');

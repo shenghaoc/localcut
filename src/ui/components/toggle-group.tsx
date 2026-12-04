@@ -1,4 +1,5 @@
-import { createContext, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
+import { createContext, createSignal, onCleanup, useContext } from 'solid-js';
+import type { JSX } from '@solidjs/web';
 
 /**
  * Unstyled toggle group: `aria-pressed` buttons (radio semantics when
@@ -113,7 +114,7 @@ function ToggleGroupRoot(props: ToggleGroupRootProps): JSX.Element {
 	};
 
 	return (
-		<ToggleGroupContext.Provider value={ctx}>
+		<ToggleGroupContext value={ctx}>
 			<div
 				ref={(node) => {
 					rootEl = node;
@@ -126,7 +127,7 @@ function ToggleGroupRoot(props: ToggleGroupRootProps): JSX.Element {
 			>
 				{props.children}
 			</div>
-		</ToggleGroupContext.Provider>
+		</ToggleGroupContext>
 	);
 }
 
@@ -154,7 +155,7 @@ function ToggleGroupItem(props: ToggleGroupItemProps): JSX.Element {
 			role={ctx.multiple() ? undefined : 'radio'}
 			aria-pressed={ctx.multiple() ? (pressed() ? 'true' : 'false') : undefined}
 			aria-checked={ctx.multiple() ? undefined : pressed() ? 'true' : 'false'}
-			tabIndex={ctx.tabStop(props.value) ? 0 : -1}
+			tabindex={ctx.tabStop(props.value) ? 0 : -1}
 			data-state={pressed() ? 'on' : 'off'}
 			data-disabled={props.disabled ? '' : undefined}
 			data-value={props.value}

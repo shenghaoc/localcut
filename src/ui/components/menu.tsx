@@ -1,4 +1,5 @@
-import { createContext, createSignal, useContext, type JSX } from 'solid-js';
+import { createContext, createSignal, useContext } from 'solid-js';
+import type { JSX } from '@solidjs/web';
 import { Popover, usePopoverContext, type PopoverPlacement } from './popover';
 
 /**
@@ -64,7 +65,7 @@ function MenuProvider(props: {
 			return target;
 		}
 	};
-	return <MenuContext.Provider value={ctx}>{props.children}</MenuContext.Provider>;
+	return <MenuContext value={ctx}>{props.children}</MenuContext>;
 }
 
 export interface MenuTriggerProps {
@@ -193,7 +194,7 @@ function MenuItem(props: MenuItemProps): JSX.Element {
 	return (
 		<div
 			role="menuitem"
-			tabIndex={-1}
+			tabindex={-1}
 			class={props.class}
 			aria-disabled={props.disabled ? 'true' : undefined}
 			data-disabled={props.disabled ? '' : undefined}

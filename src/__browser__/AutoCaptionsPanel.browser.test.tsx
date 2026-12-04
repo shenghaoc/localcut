@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vite-plus/test';
-import { render } from 'solid-js/web';
+import { render } from '@solidjs/web';
 import { AutoCaptionsPanel } from '../ui/AutoCaptionsPanel';
 import type { AsrClipTarget, AsrControllerState } from '../ui/asr-controller';
 import { ASR_MODEL_CATALOG, defaultModel } from '../engine/asr/model-catalog';

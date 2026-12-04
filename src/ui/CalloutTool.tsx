@@ -5,7 +5,7 @@
  */
 
 import { createSignal, Show, For } from 'solid-js';
-import { MousePointer2 } from 'lucide-solid';
+import { MousePointer2 } from '@lucide/solid';
 import type { CalloutKind } from '../protocol';
 
 const CALLOUT_KINDS: { kind: CalloutKind; label: string }[] = [
@@ -77,7 +77,7 @@ export function CalloutTool(props: CalloutToolProps) {
 							<button
 								type="button"
 								role="option"
-								aria-selected={selectedKind() === item.kind}
+								aria-selected={selectedKind() === item.kind ? 'true' : 'false'}
 								class={`kind-option ${selectedKind() === item.kind ? 'kind-option--selected' : ''}`}
 								onClick={() => handleKindSelect(item.kind)}
 							>

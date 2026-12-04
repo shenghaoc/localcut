@@ -9,7 +9,7 @@
  */
 
 import { createEffect, createSignal, onCleanup, Show, type Component } from 'solid-js';
-import { X } from 'lucide-solid';
+import { X } from '@lucide/solid';
 import { Button } from './components/button';
 import {
 	CLEANUP_PREVIEW_SECONDS,
@@ -104,11 +104,12 @@ export const AudioCleanupPanel: Component<AudioCleanupPanelProps> = (props) => {
 		audioContext = null;
 	});
 
-	createEffect(() => {
-		if (props.open) {
-			requestAnimationFrame(() => panelRef?.focus());
+	createEffect(
+		() => props.open,
+		(open) => {
+			if (open) requestAnimationFrame(() => panelRef?.focus());
 		}
-	});
+	);
 
 	const availability = () => cleanupActionAvailability(props.state, props.selectedClip);
 
@@ -121,7 +122,7 @@ export const AudioCleanupPanel: Component<AudioCleanupPanelProps> = (props) => {
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="audio-cleanup-panel-title"
-				tabIndex={-1}
+				tabindex={-1}
 				onKeyDown={(e) => {
 					if (e.key === 'Escape') props.onClose();
 				}}

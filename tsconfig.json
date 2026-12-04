@@ -17,7 +17,7 @@
 		"noUncheckedSideEffectImports": true,
 		"isolatedModules": true,
 		"jsx": "preserve",
-		"jsxImportSource": "solid-js",
+		"jsxImportSource": "@solidjs/web",
 		"types": ["vite-plus/client", "@webgpu/types"]
 	},
 	"include": ["src"]

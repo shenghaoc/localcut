@@ -4,11 +4,11 @@ import {
 	createSignal,
 	For,
 	onCleanup,
-	onMount,
+	onSettled,
 	Show,
 	untrack
 } from 'solid-js';
-import { render } from 'solid-js/web';
+import { render } from '@solidjs/web';
 import {
 	Camera,
 	Crop,
@@ -19,7 +19,7 @@ import {
 	Play,
 	RotateCcw,
 	Square
-} from 'lucide-solid';
+} from '@lucide/solid';
 import type {
 	CapabilityProbeResult,
 	CaptureSettingsSnapshot,
@@ -262,7 +262,7 @@ export function RecordPanel(props: RecordPanelProps) {
 		sources().find((source) => source.descriptor.kind === 'screen')
 	);
 
-	onMount(() => {
+	onSettled(() => {
 		void loadCaptureSettings().then((persisted) => {
 			setSettings(persisted);
 			setSettingsReady(true);
@@ -273,81 +273,99 @@ export function RecordPanel(props: RecordPanelProps) {
 			}
 		};
 		window.addEventListener('keydown', keydown);
-		onCleanup(() => window.removeEventListener('keydown', keydown));
+		return () => window.removeEventListener('keydown', keydown);
 	});
 
-	createEffect(() => {
-		if (!settingsReady()) return;
-		const current = settings();
-		void saveCaptureSettings(current).catch(() => undefined);
-	});
-
-	createEffect(() => {
-		const state = status()?.state ?? 'idle';
-		if (state === previousStatusState) return;
-		const now = performance.now();
-		if (state === 'paused') {
-			setPausedStartedAtMs(now);
-			startPauseTimer();
+	createEffect(
+		() => (settingsReady() ? settings() : null),
+		(current) => {
+			if (current) void saveCaptureSettings(current).catch(() => undefined);
 		}
-		if (previousStatusState === 'paused' && state !== 'paused') {
-			const startedAt = pausedStartedAtMs();
-			if (startedAt !== null) {
-				setAccumulatedPausedUs(
-					(current) => current + Math.max(0, Math.round((now - startedAt) * 1000))
-				);
+	);
+
+	createEffect(
+		() => status()?.state ?? 'idle',
+		(state) => {
+			if (state === previousStatusState) return;
+			const now = performance.now();
+			if (state === 'paused') {
+				setPausedStartedAtMs(now);
+				startPauseTimer();
 			}
-			setPausedStartedAtMs(null);
-			stopPauseTimer();
+			if (previousStatusState === 'paused' && state !== 'paused') {
+				// Read the pause start through the functional setter: effect
+				// callbacks must not read signals directly.
+				let pauseSpanUs = 0;
+				setPausedStartedAtMs((startedAt) => {
+					if (startedAt !== null) pauseSpanUs = Math.max(0, Math.round((now - startedAt) * 1000));
+					return null;
+				});
+				if (pauseSpanUs > 0) setAccumulatedPausedUs((current) => current + pauseSpanUs);
+				stopPauseTimer();
+			}
+			if (state === 'idle') {
+				setAccumulatedPausedUs(0);
+				setPausedStartedAtMs(null);
+				stopPauseTimer();
+			}
+			previousStatusState = state;
 		}
-		if (state === 'idle') {
-			setAccumulatedPausedUs(0);
-			setPausedStartedAtMs(null);
-			stopPauseTimer();
-		}
-		previousStatusState = state;
-	});
+	);
 
-	createEffect(() => {
-		if (props.landedSessionId) {
+	// The effects below fire imperative actions that are shared with click
+	// handlers (reset sources, start recording, open the PiP strip). Each action
+	// reads the current state once, as a handler would, so the call is wrapped in
+	// untrack() to mark those reads as deliberate one-shot snapshots inside the
+	// effect callback.
+	createEffect(
+		() => props.landedSessionId,
+		(landedSessionId) => {
+			if (!landedSessionId) return;
 			cleanupSessionUi();
 			untrack(resetLocalSources);
 		}
-	});
+	);
 
-	createEffect(() => {
-		const retakeId = props.retakeClipId;
-		if (retakeId === currentRetakeClipId) return;
-		currentRetakeClipId = retakeId;
-		autoRetakeStartedFor = null;
-		if (retakeId) {
-			untrack(resetLocalSources);
-			setMessage('Retake armed. Add matching fresh sources to start.');
+	createEffect(
+		() => props.retakeClipId,
+		(retakeId) => {
+			if (retakeId === currentRetakeClipId) return;
+			currentRetakeClipId = retakeId;
+			autoRetakeStartedFor = null;
+			if (retakeId) {
+				untrack(resetLocalSources);
+				setMessage('Retake armed. Add matching fresh sources to start.');
+			}
 		}
-	});
+	);
 
-	createEffect(() => {
-		const retakeId = props.retakeClipId;
-		if (!retakeId || autoRetakeStartedFor === retakeId || !canStart()) return;
-		autoRetakeStartedFor = retakeId;
-		startRequested();
-	});
+	createEffect(
+		() => [props.retakeClipId, canStart()] as const,
+		([retakeId, startable]) => {
+			if (!retakeId || autoRetakeStartedFor === retakeId || !startable) return;
+			autoRetakeStartedFor = retakeId;
+			untrack(startRequested);
+		}
+	);
 
-	createEffect(() => {
-		if (sessionState() === 'recording' && !documentPipActive()) {
-			void openDocumentPip();
+	createEffect(
+		() => [sessionState(), documentPipActive()] as const,
+		([state, pipActive]) => {
+			if (state === 'recording' && !pipActive) {
+				untrack(() => void openDocumentPip());
+			}
+			// Stop the main-thread readers the moment the session begins stopping — including
+			// a worker-initiated auto-stop (overrun / source failure), which never routes
+			// through stopRecording(). During 'stopping' the worker drops pushed frames, so
+			// this only avoids wasted main→worker traffic; cleanup still finalizes on 'idle'.
+			if (state === 'stopping') {
+				stopAllReaders();
+			}
+			if (state === 'idle') {
+				cleanupSessionUi();
+			}
 		}
-		// Stop the main-thread readers the moment the session begins stopping — including
-		// a worker-initiated auto-stop (overrun / source failure), which never routes
-		// through stopRecording(). During 'stopping' the worker drops pushed frames, so
-		// this only avoids wasted main→worker traffic; cleanup still finalizes on 'idle'.
-		if (sessionState() === 'stopping') {
-			stopAllReaders();
-		}
-		if (sessionState() === 'idle') {
-			cleanupSessionUi();
-		}
-	});
+	);
 
 	onCleanup(() => {
 		clearCountdown();
@@ -822,7 +840,7 @@ export function RecordPanel(props: RecordPanelProps) {
 								<button
 									type="button"
 									aria-label={`Webcam ${corner}`}
-									aria-pressed={settings().webcamPreset.corner === corner}
+									aria-pressed={settings().webcamPreset.corner === corner ? 'true' : 'false'}
 									onClick={() => updateWebcamPreset({ corner })}
 								>
 									{label}

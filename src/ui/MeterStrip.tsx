@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup } from 'solid-js';
+import { createEffect, createSignal } from 'solid-js';
 import { levelToDb, meterHeightPercent, startMeterReader } from './meters';
 
 interface MeterStripProps {
@@ -30,24 +30,24 @@ export function MeterStrip(props: MeterStripProps) {
 	const [rmsL, setRmsL] = createSignal(0);
 	const [rmsR, setRmsR] = createSignal(0);
 
-	createEffect(() => {
-		const sab = props.meterSab;
-		if (!sab) {
-			setPeakL(0);
-			setPeakR(0);
-			setRmsL(0);
-			setRmsR(0);
-			return;
-		}
-		onCleanup(
-			startMeterReader(sab, (levels) => {
+	createEffect(
+		() => props.meterSab,
+		(sab) => {
+			if (!sab) {
+				setPeakL(0);
+				setPeakR(0);
+				setRmsL(0);
+				setRmsR(0);
+				return;
+			}
+			return startMeterReader(sab, (levels) => {
 				setPeakL(levels.peakL);
 				setPeakR(levels.peakR);
 				setRmsL(levels.rmsL);
 				setRmsR(levels.rmsR);
-			})
-		);
-	});
+			});
+		}
+	);
 
 	return (
 		<div class="meter-strip" role="meter" aria-label="Master output levels">

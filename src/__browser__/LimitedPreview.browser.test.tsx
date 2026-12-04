@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vite-plus/test';
-import { render } from 'solid-js/web';
+import { render } from '@solidjs/web';
 import { LimitedPreview } from '../ui/LimitedPreview';
 
 const defaultProps = {

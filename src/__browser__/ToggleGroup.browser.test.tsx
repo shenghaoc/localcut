@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { userEvent } from 'vite-plus/test/browser';
-import { render } from 'solid-js/web';
-import { createSignal } from 'solid-js';
+import { render } from '@solidjs/web';
+import { createSignal, flush } from 'solid-js';
 import '../global.css';
 import { ToggleGroup } from '../ui/components/toggle-group';
 
@@ -128,14 +128,21 @@ describe('ToggleGroup primitive', () => {
 	it('falls back to the first enabled item when the last focused item becomes disabled', async () => {
 		const { item, tabStops, setBeatDisabled } = mountGroup({ multiple: true });
 		item('beat').focus();
+		// Solid 2 stages signal writes until the microtask flush; drain them so
+		// the synchronous DOM assertions below see the committed state.
+		flush();
 		expect(tabStops()).toEqual([item('beat')]);
 		setBeatDisabled(true);
+		flush();
 		expect(tabStops()).toEqual([item('snap')]);
 	});
 
 	it('follows controlled value changes without reporting them', () => {
 		const { item, setValue, onValueChange } = mountGroup({ multiple: true });
 		setValue(['grid']);
+		// Solid 2 stages signal writes until the microtask flush; drain them so
+		// the synchronous DOM assertions below see the committed state.
+		flush();
 		expect(item('grid').dataset.state).toBe('on');
 		expect(item('snap').dataset.state).toBe('off');
 		expect(onValueChange).not.toHaveBeenCalled();

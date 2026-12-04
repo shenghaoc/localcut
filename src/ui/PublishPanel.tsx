@@ -1,6 +1,6 @@
 import { monotonicNowMs } from '../time';
-import { For, Show, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
-import { Radio, Square, X } from 'lucide-solid';
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
+import { Radio, Square, X } from '@lucide/solid';
 import { Button } from './components/button';
 import type {
 	CapabilityProbeResult,
@@ -92,26 +92,29 @@ export function PublishPanel(props: PublishPanelProps) {
 	const settings = () => props.settings;
 	const settingsLoaded = () => props.settingsLoaded;
 
-	createEffect(() => {
-		if (props.open && !embedded()) {
-			requestAnimationFrame(() => panelRef?.focus());
+	createEffect(
+		() => props.open && !embedded(),
+		(focusPanel) => {
+			if (focusPanel) requestAnimationFrame(() => panelRef?.focus());
 		}
-	});
+	);
 
 	// Next-retry countdown for the reconnecting state (R6.3).
-	createEffect(() => {
-		const state = props.state;
-		if (state.phase !== 'reconnecting' || state.nextRetryMs <= 0) {
-			setRetryRemainingS(null);
-			return;
+	createEffect(
+		() => props.state,
+		(state) => {
+			if (state.phase !== 'reconnecting' || state.nextRetryMs <= 0) {
+				setRetryRemainingS(null);
+				return;
+			}
+			const deadline = monotonicNowMs() + state.nextRetryMs;
+			setRetryRemainingS(Math.ceil(state.nextRetryMs / 1_000));
+			const timer = setInterval(() => {
+				setRetryRemainingS(Math.max(0, Math.ceil((deadline - monotonicNowMs()) / 1_000)));
+			}, 500);
+			return () => clearInterval(timer);
 		}
-		const deadline = monotonicNowMs() + state.nextRetryMs;
-		setRetryRemainingS(Math.ceil(state.nextRetryMs / 1_000));
-		const timer = setInterval(() => {
-			setRetryRemainingS(Math.max(0, Math.ceil((deadline - monotonicNowMs()) / 1_000)));
-		}, 500);
-		onCleanup(() => clearInterval(timer));
-	});
+	);
 
 	const publishAvailable = createMemo(() => {
 		const probe = props.probe;
@@ -182,7 +185,7 @@ export function PublishPanel(props: PublishPanelProps) {
 				role={embedded() ? 'region' : 'dialog'}
 				aria-modal={embedded() ? undefined : 'true'}
 				aria-labelledby="publish-panel-title"
-				tabIndex={-1}
+				tabindex={-1}
 				onKeyDown={(e) => {
 					if (embedded()) return;
 					if (e.key === 'Escape') {

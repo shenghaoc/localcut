@@ -13,7 +13,7 @@ import {
 	Trash2,
 	Unlock,
 	VolumeX
-} from 'lucide-solid';
+} from '@lucide/solid';
 import { type TimelineTrackSnapshot as ProtocolTimelineTrack } from '../protocol';
 
 interface TimelineTrackProps {
@@ -66,7 +66,7 @@ export function TimelineTrack(props: TimelineTrackProps) {
 					class={`track-control-button${props.track.locked ? ' is-active' : ''}`}
 					onClick={() => props.onSetLock(!props.track.locked)}
 					aria-label={props.track.locked ? `Unlock ${props.track.id}` : `Lock ${props.track.id}`}
-					aria-pressed={props.track.locked}
+					aria-pressed={props.track.locked ? 'true' : 'false'}
 					title={props.track.locked ? 'Unlock track' : 'Lock track'}
 				>
 					{props.track.locked ? (
@@ -80,7 +80,7 @@ export function TimelineTrack(props: TimelineTrackProps) {
 					class={`track-control-button${!props.track.visible ? ' is-active' : ''}`}
 					onClick={() => props.onSetVisible(!props.track.visible)}
 					aria-label={props.track.visible ? `Hide ${props.track.id}` : `Show ${props.track.id}`}
-					aria-pressed={!props.track.visible}
+					aria-pressed={!props.track.visible ? 'true' : 'false'}
 					title={props.track.visible ? 'Hide track' : 'Show track'}
 				>
 					{props.track.visible ? (
@@ -96,7 +96,7 @@ export function TimelineTrack(props: TimelineTrackProps) {
 					aria-label={
 						props.track.syncLocked ? `Unsync ${props.track.id}` : `Sync-lock ${props.track.id}`
 					}
-					aria-pressed={props.track.syncLocked}
+					aria-pressed={props.track.syncLocked ? 'true' : 'false'}
 					title={props.track.syncLocked ? 'Disable sync lock' : 'Enable sync lock'}
 				>
 					<Link2 size={12} aria-hidden="true" />
@@ -108,7 +108,7 @@ export function TimelineTrack(props: TimelineTrackProps) {
 					aria-label={
 						props.track.editTarget ? `Untarget ${props.track.id}` : `Target ${props.track.id}`
 					}
-					aria-pressed={props.track.editTarget}
+					aria-pressed={props.track.editTarget ? 'true' : 'false'}
 					title={props.track.editTarget ? 'Disable edit target' : 'Enable edit target'}
 				>
 					<Target size={12} aria-hidden="true" />

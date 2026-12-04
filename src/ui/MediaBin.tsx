@@ -10,7 +10,7 @@ import {
 	Plus,
 	Trash2,
 	X
-} from 'lucide-solid';
+} from '@lucide/solid';
 import { formatClock } from '../lib/format';
 import type { MediaAssetSnapshot } from '../protocol';
 import {
@@ -195,23 +195,29 @@ function BinThumbnail(props: {
 		return Math.min(d * 0.1, 2, Math.max(0, d - 0.05));
 	};
 
-	createEffect(() => {
-		props.thumbnailVersion();
-		if (props.offline || props.asset.kind === 'audio') return;
-		const time = sampleTime();
-		const entry = props.getThumbnail(props.asset.sourceId, time);
-		if (!entry) {
-			props.requestThumbnails(props.asset.sourceId, [time]);
-			return;
+	createEffect(
+		() => {
+			props.thumbnailVersion();
+			if (props.offline || props.asset.kind === 'audio') return null;
+			return { sourceId: props.asset.sourceId, time: sampleTime() };
+		},
+		(target) => {
+			if (!target) return;
+			const time = target.time;
+			const entry = props.getThumbnail(target.sourceId, time);
+			if (!entry) {
+				props.requestThumbnails(target.sourceId, [time]);
+				return;
+			}
+			const ctx = canvas?.getContext('2d');
+			if (!ctx || !canvas) return;
+			ctx.clearRect(0, 0, canvas.width, canvas.height);
+			const scale = Math.min(canvas.width / entry.width, canvas.height / entry.height);
+			const w = entry.width * scale;
+			const h = entry.height * scale;
+			ctx.drawImage(entry.bitmap, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
 		}
-		const ctx = canvas?.getContext('2d');
-		if (!ctx || !canvas) return;
-		ctx.clearRect(0, 0, canvas.width, canvas.height);
-		const scale = Math.min(canvas.width / entry.width, canvas.height / entry.height);
-		const w = entry.width * scale;
-		const h = entry.height * scale;
-		ctx.drawImage(entry.bitmap, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
-	});
+	);
 
 	return (
 		<Show
@@ -258,7 +264,7 @@ export function MediaBin(props: MediaBinProps) {
 							return (
 								<li
 									class={`media-bin-item${offline() ? ' is-offline' : ''}${blocked() ? ' is-blocked' : ''}`}
-									draggable={!offline() && !blocked()}
+									draggable={!offline() && !blocked() ? 'true' : 'false'}
 									onDragStart={(event) => {
 										if (offline() || blocked() || !event.dataTransfer) {
 											event.preventDefault();

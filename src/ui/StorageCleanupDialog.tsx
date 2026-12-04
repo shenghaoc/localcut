@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from 'solid-js';
-import { X } from 'lucide-solid';
+import { X } from '@lucide/solid';
 import type { CleanupAction, CleanupResult, StorageHealthReport } from '../engine/storage-cleanup';
 import { runCleanup, requestPersistentStorage } from '../engine/storage-cleanup';
 import { formatBytes } from '../lib/format';
@@ -54,7 +54,7 @@ export function StorageCleanupDialog(props: StorageCleanupDialogProps) {
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="storage-cleanup-title"
-				tabIndex={-1}
+				tabindex={-1}
 				onKeyDown={(e) => {
 					if (e.key === 'Escape') props.onClose();
 				}}

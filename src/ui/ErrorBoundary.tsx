@@ -1,5 +1,6 @@
-import { ErrorBoundary as SolidErrorBoundary, createMemo, type JSX } from 'solid-js';
-import { RotateCcw } from 'lucide-solid';
+import { Errored, createMemo } from 'solid-js';
+import type { JSX } from '@solidjs/web';
+import { RotateCcw } from '@lucide/solid';
 import { Button } from './components/button';
 
 interface ErrorBoundaryProps {
@@ -30,10 +31,8 @@ function Fallback(props: { error: unknown; reset: () => void }) {
 
 export function AppErrorBoundary(props: ErrorBoundaryProps) {
 	return (
-		<SolidErrorBoundary
-			fallback={(error: unknown, reset: () => void) => <Fallback error={error} reset={reset} />}
-		>
+		<Errored fallback={(error, reset) => <Fallback error={error()} reset={reset} />}>
 			{props.children}
-		</SolidErrorBoundary>
+		</Errored>
 	);
 }

@@ -1,5 +1,5 @@
-import { Show, For, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
-import { ChevronLeft, ChevronRight, Diamond, RotateCcw, Upload } from 'lucide-solid';
+import { Show, For, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
+import { ChevronLeft, ChevronRight, Diamond, RotateCcw, Upload } from '@lucide/solid';
 import { DEFAULT_BEAUTY_EFFECT, DEFAULT_SKIN_MASK } from '../protocol';
 import type {
 	BeautyEffectSnapshot,
@@ -517,11 +517,6 @@ type FadeDraft = Pick<SelectedClipFades, 'audioFadeIn' | 'audioFadeOut'>;
 type TransformDraft = TransformParamsSnapshot;
 
 export function Inspector(props: InspectorProps) {
-	const [draft, setDraft] = createSignal<ClipEffectParamsSnapshot | null>(null);
-	const [mixDraft, setMixDraft] = createSignal<MixDraft | null>(null);
-	const [fadeDraft, setFadeDraft] = createSignal<FadeDraft | null>(null);
-	const [transformDraft, setTransformDraft] = createSignal<TransformDraft | null>(null);
-	const [titleDraft, setTitleDraft] = createSignal<TitleContentSnapshot | null>(null);
 	const titleTarget = { trackId: '', clipId: '' };
 	let titleTimer: ReturnType<typeof setTimeout> | undefined;
 	let titlePatch: { text?: string; style?: Partial<TitleStyleSnapshot> } = {};
@@ -538,18 +533,94 @@ export function Inspector(props: InspectorProps) {
 	const pendingTarget = { trackId: '', clipId: '' };
 	const mixTarget = { trackId: '' };
 	const fadeTarget = { trackId: '', clipId: '' };
+
+	// Local edit drafts are writable derived signals: they rebase on the incoming
+	// snapshot in the same flush (no effect relay), keeping keys that still have
+	// a local edit in flight so the worker echo does not clobber them. A new clip
+	// or track starts from its snapshot; the selection effects below flush the
+	// previous target's pending edits.
+	const [draft, setDraft] = createSignal<ClipEffectParamsSnapshot | null>(
+		(prev: ClipEffectParamsSnapshot | null | undefined) => {
+			const clip = props.selectedClip;
+			if (!clip) return null;
+			const next = { ...clip.effects };
+			if (!prev || pendingTarget.clipId !== clip.clipId) return next;
+			for (const key of new Set([...pending.keys(), ...debouncers.keys()])) {
+				next[key] = prev[key];
+			}
+			return next;
+		}
+	);
+	const [mixDraft, setMixDraft] = createSignal<MixDraft | null>(
+		(prev: MixDraft | null | undefined) => {
+			const mix = props.selectedTrackMix;
+			if (!mix) return null;
+			if (!prev || mixTarget.trackId !== mix.trackId) return { gain: mix.gain, pan: mix.pan };
+			return {
+				gain: mixPending.has('gain') || mixDebouncers.has('gain') ? prev.gain : mix.gain,
+				pan: mixPending.has('pan') || mixDebouncers.has('pan') ? prev.pan : mix.pan
+			};
+		}
+	);
+	const [fadeDraft, setFadeDraft] = createSignal<FadeDraft | null>(
+		(prev: FadeDraft | null | undefined) => {
+			const fades = props.selectedClipFades;
+			if (!fades) return null;
+			if (!prev || fadeTarget.clipId !== fades.clipId) {
+				return { audioFadeIn: fades.audioFadeIn, audioFadeOut: fades.audioFadeOut };
+			}
+			return {
+				audioFadeIn:
+					fadePending.has('audioFadeIn') || fadeDebouncers.has('audioFadeIn')
+						? prev.audioFadeIn
+						: fades.audioFadeIn,
+				audioFadeOut:
+					fadePending.has('audioFadeOut') || fadeDebouncers.has('audioFadeOut')
+						? prev.audioFadeOut
+						: fades.audioFadeOut
+			};
+		}
+	);
+	const [transformDraft, setTransformDraft] = createSignal<TransformDraft | null>(
+		(prev: TransformDraft | null | undefined) => {
+			const transform = props.selectedClipTransform;
+			if (!transform) return null;
+			const next = { ...transform.transform };
+			if (!prev || transformTarget.clipId !== transform.clipId) return next;
+			for (const spec of TRANSFORM_SLIDERS) {
+				if (transformPending.has(spec.key) || transformDebouncers.has(spec.key)) {
+					next[spec.key] = prev[spec.key];
+				}
+			}
+			return next;
+		}
+	);
+	// Mirror the authoritative content unless a local edit is still pending for
+	// this clip (debounce in flight), so the worker echo doesn't clobber typing.
+	const [titleDraft, setTitleDraft] = createSignal<TitleContentSnapshot | null>(
+		(prev: TitleContentSnapshot | null | undefined) => {
+			const title = props.selectedTitle;
+			if (!title) return null;
+			return prev && titleTimer !== undefined && titleTarget.clipId === title.clipId
+				? prev
+				: { text: title.title.text, style: { ...title.title.style } };
+		}
+	);
 	let lutInput: HTMLInputElement | undefined;
 	let lookPresetInput: HTMLInputElement | undefined;
 
 	const [skinSmoothBypass, setSkinSmoothBypass] = createSignal(false);
 	// Bypass is a per-clip preview toggle; reset it whenever the selected clip
 	// changes so an A/B from one clip doesn't leak into the next clip's view.
+	// The memo dedupes the id: `selectedClip` itself is recreated on every
+	// playhead update, and an effect reruns on every upstream change.
+	const selectedClipId = createMemo(() => props.selectedClip?.clipId);
 	createEffect(
-		on(
-			() => props.selectedClip?.clipId,
-			() => setSkinSmoothBypass(false),
-			{ defer: true }
-		)
+		selectedClipId,
+		() => {
+			setSkinSmoothBypass(false);
+		},
+		{ defer: true }
 	);
 	const skinMaskPending = new Map<string, number>();
 	const skinMaskDebouncers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -630,7 +701,10 @@ export function Inspector(props: InspectorProps) {
 		}
 	}
 
-	createEffect(on(() => props.selectedClip?.skinMask, resetSkinMaskDraftIfIdle, { defer: true }));
+	// Keyed on the mask object's identity (deduped by the memo), not on every
+	// `selectedClip` update.
+	const selectedSkinMask = createMemo(() => props.selectedClip?.skinMask);
+	createEffect(selectedSkinMask, resetSkinMaskDraftIfIdle, { defer: true });
 
 	function getSkinMaskDraft() {
 		const clip = props.selectedClip;
@@ -920,18 +994,6 @@ export function Inspector(props: InspectorProps) {
 		titleTimer = setTimeout(flushTitle, PARAM_DEBOUNCE_MS);
 	}
 
-	function syncDraftFromClip(clip: SelectedClip) {
-		setDraft((prev) => {
-			const base = { ...clip.effects };
-			if (!prev) return base;
-			const next = { ...base };
-			for (const key of new Set([...pending.keys(), ...debouncers.keys()])) {
-				next[key] = prev[key];
-			}
-			return next;
-		});
-	}
-
 	function scheduleMixParam(key: keyof MixDraft, value: number) {
 		const mix = props.selectedTrackMix;
 		if (!mix) return;
@@ -986,139 +1048,101 @@ export function Inspector(props: InspectorProps) {
 		);
 	}
 
-	createEffect(() => {
-		const clip = props.selectedClip;
-		if (!clip) {
-			flushPending();
-			flushMixPending();
-			flushFadePending();
-			flushSkinMaskPending();
-			pendingTarget.trackId = '';
-			pendingTarget.clipId = '';
-			mixTarget.trackId = '';
-			fadeTarget.trackId = '';
-			fadeTarget.clipId = '';
-			skinMaskTarget.trackId = '';
-			skinMaskTarget.clipId = '';
-			setDraft(null);
-			setMixDraft(null);
-			setFadeDraft(null);
-			setSkinSmoothBypass(false);
-			return;
-		}
-		if (pendingTarget.clipId && pendingTarget.clipId !== clip.clipId) {
-			flushPending();
-		}
-		if (skinMaskTarget.clipId && skinMaskTarget.clipId !== clip.clipId) {
-			flushSkinMaskPending();
-			setSkinSmoothBypass(false);
-		}
-		pendingTarget.trackId = clip.trackId;
-		pendingTarget.clipId = clip.clipId;
-		syncDraftFromClip(clip);
-	});
-
-	createEffect(() => {
-		const mix = props.selectedTrackMix;
-		if (!mix) {
-			flushMixPending();
-			mixTarget.trackId = '';
-			setMixDraft(null);
-			return;
-		}
-		if (mixTarget.trackId && mixTarget.trackId !== mix.trackId) {
-			flushMixPending();
-		}
-		mixTarget.trackId = mix.trackId;
-		setMixDraft((prev) => {
-			const base = { gain: mix.gain, pan: mix.pan };
-			if (!prev) return base;
-			return {
-				gain: mixPending.has('gain') || mixDebouncers.has('gain') ? prev.gain : mix.gain,
-				pan: mixPending.has('pan') || mixDebouncers.has('pan') ? prev.pan : mix.pan
-			};
-		});
-	});
-
-	createEffect(() => {
-		const fades = props.selectedClipFades;
-		if (!fades) {
-			flushFadePending();
-			fadeTarget.trackId = '';
-			fadeTarget.clipId = '';
-			setFadeDraft(null);
-			return;
-		}
-		if (fadeTarget.clipId && fadeTarget.clipId !== fades.clipId) {
-			flushFadePending();
-		}
-		fadeTarget.trackId = fades.trackId;
-		fadeTarget.clipId = fades.clipId;
-		setFadeDraft((prev) => {
-			const base = { audioFadeIn: fades.audioFadeIn, audioFadeOut: fades.audioFadeOut };
-			if (!prev) return base;
-			return {
-				audioFadeIn:
-					fadePending.has('audioFadeIn') || fadeDebouncers.has('audioFadeIn')
-						? prev.audioFadeIn
-						: fades.audioFadeIn,
-				audioFadeOut:
-					fadePending.has('audioFadeOut') || fadeDebouncers.has('audioFadeOut')
-						? prev.audioFadeOut
-						: fades.audioFadeOut
-			};
-		});
-	});
-
-	createEffect(() => {
-		const transform = props.selectedClipTransform;
-		if (!transform) {
-			flushTransformPending();
-			transformTarget.trackId = '';
-			transformTarget.clipId = '';
-			setTransformDraft(null);
-			return;
-		}
-		if (transformTarget.clipId && transformTarget.clipId !== transform.clipId) {
-			flushTransformPending();
-		}
-		transformTarget.trackId = transform.trackId;
-		transformTarget.clipId = transform.clipId;
-		setTransformDraft((prev) => {
-			const base = { ...transform.transform };
-			if (!prev) return base;
-			const next = { ...base };
-			for (const spec of TRANSFORM_SLIDERS) {
-				if (transformPending.has(spec.key) || transformDebouncers.has(spec.key)) {
-					next[spec.key] = prev[spec.key];
-				}
+	createEffect(
+		() => props.selectedClip,
+		(clip) => {
+			if (!clip) {
+				flushPending();
+				flushMixPending();
+				flushFadePending();
+				flushSkinMaskPending();
+				pendingTarget.trackId = '';
+				pendingTarget.clipId = '';
+				mixTarget.trackId = '';
+				fadeTarget.trackId = '';
+				fadeTarget.clipId = '';
+				skinMaskTarget.trackId = '';
+				skinMaskTarget.clipId = '';
+				setSkinSmoothBypass(false);
+				return;
 			}
-			return next;
-		});
-	});
+			if (pendingTarget.clipId && pendingTarget.clipId !== clip.clipId) {
+				flushPending();
+			}
+			if (skinMaskTarget.clipId && skinMaskTarget.clipId !== clip.clipId) {
+				flushSkinMaskPending();
+				setSkinSmoothBypass(false);
+			}
+			pendingTarget.trackId = clip.trackId;
+			pendingTarget.clipId = clip.clipId;
+		}
+	);
 
-	createEffect(() => {
-		const title = props.selectedTitle;
-		if (!title) {
-			flushTitle();
-			titleTarget.trackId = '';
-			titleTarget.clipId = '';
-			setTitleDraft(null);
-			return;
+	createEffect(
+		() => props.selectedTrackMix,
+		(mix) => {
+			if (!mix) {
+				flushMixPending();
+				mixTarget.trackId = '';
+				return;
+			}
+			if (mixTarget.trackId && mixTarget.trackId !== mix.trackId) {
+				flushMixPending();
+			}
+			mixTarget.trackId = mix.trackId;
 		}
-		if (titleTarget.clipId && titleTarget.clipId !== title.clipId) {
-			flushTitle();
+	);
+
+	createEffect(
+		() => props.selectedClipFades,
+		(fades) => {
+			if (!fades) {
+				flushFadePending();
+				fadeTarget.trackId = '';
+				fadeTarget.clipId = '';
+				return;
+			}
+			if (fadeTarget.clipId && fadeTarget.clipId !== fades.clipId) {
+				flushFadePending();
+			}
+			fadeTarget.trackId = fades.trackId;
+			fadeTarget.clipId = fades.clipId;
 		}
-		titleTarget.trackId = title.trackId;
-		titleTarget.clipId = title.clipId;
-		// Mirror the authoritative content unless a local edit is still pending for
-		// this clip (debounce in flight), so the worker echo doesn't clobber typing.
-		setTitleDraft((prev) =>
-			prev && titleTimer !== undefined && titleTarget.clipId === title.clipId
-				? prev
-				: { text: title.title.text, style: { ...title.title.style } }
-		);
-	});
+	);
+
+	createEffect(
+		() => props.selectedClipTransform,
+		(transform) => {
+			if (!transform) {
+				flushTransformPending();
+				transformTarget.trackId = '';
+				transformTarget.clipId = '';
+				return;
+			}
+			if (transformTarget.clipId && transformTarget.clipId !== transform.clipId) {
+				flushTransformPending();
+			}
+			transformTarget.trackId = transform.trackId;
+			transformTarget.clipId = transform.clipId;
+		}
+	);
+
+	createEffect(
+		() => props.selectedTitle,
+		(title) => {
+			if (!title) {
+				flushTitle();
+				titleTarget.trackId = '';
+				titleTarget.clipId = '';
+				return;
+			}
+			if (titleTarget.clipId && titleTarget.clipId !== title.clipId) {
+				flushTitle();
+			}
+			titleTarget.trackId = title.trackId;
+			titleTarget.clipId = title.clipId;
+		}
+	);
 
 	onCleanup(() => {
 		flushPending();
@@ -1503,7 +1527,7 @@ export function Inspector(props: InspectorProps) {
 														type="button"
 														class={`keyframe-toggle${hasKeyframeAtPlayhead(spec.key) ? ' is-active' : ''}`}
 														aria-label={`Toggle ${spec.label} keyframe`}
-														aria-pressed={hasKeyframeAtPlayhead(spec.key)}
+														aria-pressed={hasKeyframeAtPlayhead(spec.key) ? 'true' : 'false'}
 														onClick={() => toggleKeyframe(spec.key, transform()[spec.key])}
 														disabled={currentLocalTime() === null}
 													>
@@ -1794,7 +1818,7 @@ export function Inspector(props: InspectorProps) {
 														type="button"
 														class={`keyframe-toggle${hasKeyframeAtPlayhead(spec.key) ? ' is-active' : ''}`}
 														aria-label={`Toggle ${spec.label} keyframe`}
-														aria-pressed={hasKeyframeAtPlayhead(spec.key)}
+														aria-pressed={hasKeyframeAtPlayhead(spec.key) ? 'true' : 'false'}
 														onClick={() => toggleKeyframe(spec.key, effects()[spec.key])}
 														disabled={currentLocalTime() === null}
 													>
@@ -1879,7 +1903,11 @@ export function Inspector(props: InspectorProps) {
 													type="button"
 													class={`keyframe-toggle${hasKeyframeAtPlayhead(SKIN_SMOOTH_STRENGTH_SLIDER.key) ? ' is-active' : ''}`}
 													aria-label="Toggle Skin Smoothing keyframe"
-													aria-pressed={hasKeyframeAtPlayhead(SKIN_SMOOTH_STRENGTH_SLIDER.key)}
+													aria-pressed={
+														hasKeyframeAtPlayhead(SKIN_SMOOTH_STRENGTH_SLIDER.key)
+															? 'true'
+															: 'false'
+													}
 													onClick={() =>
 														toggleKeyframe(
 															SKIN_SMOOTH_STRENGTH_SLIDER.key,
@@ -1923,7 +1951,7 @@ export function Inspector(props: InspectorProps) {
 												<button
 													type="button"
 													class={`bypass-toggle${skinSmoothBypass() ? ' is-active' : ''}`}
-													aria-pressed={skinSmoothBypass()}
+													aria-pressed={skinSmoothBypass() ? 'true' : 'false'}
 													aria-label="Bypass skin smoothing (A/B)"
 													onClick={() => {
 														const clip = props.selectedClip;
@@ -2054,7 +2082,9 @@ export function Inspector(props: InspectorProps) {
 													type="button"
 													class={`keyframe-toggle${hasKeyframeAtPlayhead(LUT_STRENGTH_SLIDER.key) ? ' is-active' : ''}`}
 													aria-label="Toggle LUT strength keyframe"
-													aria-pressed={hasKeyframeAtPlayhead(LUT_STRENGTH_SLIDER.key)}
+													aria-pressed={
+														hasKeyframeAtPlayhead(LUT_STRENGTH_SLIDER.key) ? 'true' : 'false'
+													}
 													onClick={() =>
 														toggleKeyframe(LUT_STRENGTH_SLIDER.key, effects().lutStrength)
 													}
@@ -2164,7 +2194,7 @@ export function Inspector(props: InspectorProps) {
 																	type="button"
 																	class={`keyframe-toggle${hasKeyframeAtPlayhead(spec.key) ? ' is-active' : ''}`}
 																	aria-label={`Toggle ${spec.label} keyframe`}
-																	aria-pressed={hasKeyframeAtPlayhead(spec.key)}
+																	aria-pressed={hasKeyframeAtPlayhead(spec.key) ? 'true' : 'false'}
 																	onClick={() => toggleKeyframe(spec.key, effects()[spec.key])}
 																	disabled={currentLocalTime() === null}
 																>
@@ -2412,7 +2442,9 @@ export function Inspector(props: InspectorProps) {
 												type="button"
 												class={`keyframe-toggle${hasKeyframeAtPlayhead('beauty.masterStrength') ? ' is-active' : ''}`}
 												aria-label="Toggle Beauty master strength keyframe"
-												aria-pressed={hasKeyframeAtPlayhead('beauty.masterStrength')}
+												aria-pressed={
+													hasKeyframeAtPlayhead('beauty.masterStrength') ? 'true' : 'false'
+												}
 												onClick={() =>
 													toggleKeyframe('beauty.masterStrength', beauty().masterStrength)
 												}
@@ -2467,7 +2499,7 @@ export function Inspector(props: InspectorProps) {
 												type="button"
 												class={`keyframe-toggle${hasKeyframeAtPlayhead('beauty.jawSlim') ? ' is-active' : ''}`}
 												aria-label="Toggle Jaw Slim keyframe"
-												aria-pressed={hasKeyframeAtPlayhead('beauty.jawSlim')}
+												aria-pressed={hasKeyframeAtPlayhead('beauty.jawSlim') ? 'true' : 'false'}
 												onClick={() => toggleKeyframe('beauty.jawSlim', beauty().jawSlim)}
 												disabled={currentLocalTime() === null}
 											>
@@ -2520,7 +2552,7 @@ export function Inspector(props: InspectorProps) {
 												type="button"
 												class={`keyframe-toggle${hasKeyframeAtPlayhead('beauty.eyeEnlarge') ? ' is-active' : ''}`}
 												aria-label="Toggle Eye Enlarge keyframe"
-												aria-pressed={hasKeyframeAtPlayhead('beauty.eyeEnlarge')}
+												aria-pressed={hasKeyframeAtPlayhead('beauty.eyeEnlarge') ? 'true' : 'false'}
 												onClick={() => toggleKeyframe('beauty.eyeEnlarge', beauty().eyeEnlarge)}
 												disabled={currentLocalTime() === null}
 											>
@@ -2573,7 +2605,7 @@ export function Inspector(props: InspectorProps) {
 												type="button"
 												class={`keyframe-toggle${hasKeyframeAtPlayhead('beauty.noseWidth') ? ' is-active' : ''}`}
 												aria-label="Toggle Nose Width keyframe"
-												aria-pressed={hasKeyframeAtPlayhead('beauty.noseWidth')}
+												aria-pressed={hasKeyframeAtPlayhead('beauty.noseWidth') ? 'true' : 'false'}
 												onClick={() => toggleKeyframe('beauty.noseWidth', beauty().noseWidth)}
 												disabled={currentLocalTime() === null}
 											>
@@ -2626,7 +2658,7 @@ export function Inspector(props: InspectorProps) {
 												type="button"
 												class={`keyframe-toggle${hasKeyframeAtPlayhead('beauty.mouth') ? ' is-active' : ''}`}
 												aria-label="Toggle Mouth keyframe"
-												aria-pressed={hasKeyframeAtPlayhead('beauty.mouth')}
+												aria-pressed={hasKeyframeAtPlayhead('beauty.mouth') ? 'true' : 'false'}
 												onClick={() => toggleKeyframe('beauty.mouth', beauty().mouth)}
 												disabled={currentLocalTime() === null}
 											>

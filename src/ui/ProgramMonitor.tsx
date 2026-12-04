@@ -7,7 +7,7 @@
  * compositor during a session.
  */
 
-import { Show, onCleanup, onMount } from 'solid-js';
+import { Show, onCleanup, onSettled } from 'solid-js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -43,7 +43,7 @@ function formatElapsed(elapsedUs: number): string {
 export function ProgramMonitor(props: ProgramMonitorProps) {
 	let containerRef: HTMLDivElement | undefined;
 
-	onMount(() => {
+	onSettled(() => {
 		// The canvas is managed by the existing preview system.
 		// We just need to make it visible in our container.
 		const canvas = props.canvas();

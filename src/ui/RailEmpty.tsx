@@ -1,4 +1,5 @@
-import { Show, type JSX } from 'solid-js';
+import { Show } from 'solid-js';
+import type { JSX } from '@solidjs/web';
 
 /**
  * Purpose-stating empty state for side-rail panels.
@@ -12,7 +13,7 @@ export function RailEmpty(props: {
 	actions?: JSX.Element;
 }): JSX.Element {
 	return (
-		<div classList={{ 'rail-empty': true, 'rail-empty--compact': props.compact === true }}>
+		<div class={['rail-empty', { 'rail-empty--compact': props.compact === true }]}>
 			<p class="rail-empty-title">{props.title}</p>
 			<Show when={props.children}>
 				<div class="rail-empty-copy">{props.children}</div>
