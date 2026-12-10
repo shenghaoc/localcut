@@ -285,16 +285,14 @@ function readNumericTensor(
 		);
 	}
 	const data = tensor.data;
-	if (
-		!(
-			data instanceof Float32Array ||
-			data instanceof Float64Array ||
-			data instanceof Int32Array ||
-			data instanceof Int16Array ||
-			data instanceof Uint8Array ||
-			data instanceof Uint16Array
-		)
-	) {
+	if (!(
+		data instanceof Float32Array ||
+		data instanceof Float64Array ||
+		data instanceof Int32Array ||
+		data instanceof Int16Array ||
+		data instanceof Uint8Array ||
+		data instanceof Uint16Array
+	)) {
 		throw new OrtFaceDetectorUnavailableError(
 			`ORT face detector ${role} tensor "${name}" has unsupported dtype ${tensor.type}.`
 		);

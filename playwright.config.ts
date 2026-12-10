@@ -42,7 +42,9 @@ export default defineConfig({
 			: {})
 	},
 	webServer: {
-		command: `./node_modules/.bin/vp dev -- --host 127.0.0.1 --port ${e2ePort} --strictPort`,
+		// Pass flags directly: since vite-plus 1.9, `vp dev -- --host …` ignores
+		// everything after `--` and serves on localhost:5173 instead.
+		command: `./node_modules/.bin/vp dev --host 127.0.0.1 --port ${e2ePort} --strictPort`,
 		url: e2eBaseUrl,
 		// Reusing an arbitrary process on the port can produce plausible but
 		// meaningless failures against another worktree's app. Use

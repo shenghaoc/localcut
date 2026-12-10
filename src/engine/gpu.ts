@@ -1879,8 +1879,10 @@ export class PreviewRenderer {
 	 * under per-slot seqlock guards. No extra `queue.submit` and no CPU pixel
 	 * readback (the architecture invariant): the only main-side touch is a
 	 * GPU→CPU buffer mapping of the integer scope summaries.
+	 *
+	 * `_accView` is a legacy parameter kept for the call site; scopes read from a copy now.
 	 */
-	private dispatchScopes(encoder: GPUCommandEncoder, accView: GPUTextureView): void {
+	private dispatchScopes(encoder: GPUCommandEncoder, _accView: GPUTextureView): void {
 		const sab = this.scopeSab;
 		if (!sab) return;
 		// SAB must be large enough to hold every slot's header + data at the agreed
@@ -1892,7 +1894,6 @@ export class PreviewRenderer {
 		// isn't paired with `_lastAccView`, we'd be sampling stale content.
 		const srcTex = this._lastAccTex;
 		if (!srcTex) return;
-		void accView; // legacy parameter kept for the call site; scope reads from a copy now.
 
 		this.ensureScopeResources();
 		this.ensureScopeSrcTexture();

@@ -88,10 +88,9 @@ describe('canvas compatibility compositor helpers', () => {
 		const target = {
 			globalAlpha: 1,
 			clearRect: vi.fn(),
-			drawImage: vi.fn((bitmap: { width: number }) => {
+			drawImage: vi.fn((_bitmap: { width: number }) => {
 				// Fail on the second layer; the first and third must still be closed.
 				if (target.drawImage.mock.calls.length === 2) throw new Error('draw-failed');
-				void bitmap;
 			})
 		};
 		expect(() => drawLayers(target, layers, 10, 10)).toThrow('draw-failed');

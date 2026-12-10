@@ -160,7 +160,6 @@ describe('validateInterpolationManifest', () => {
 
 	it('requires flowOutputName when flowOutput is true', () => {
 		const { flowOutputName: _drop, ...ioNoName } = VALID_MANIFEST.io;
-		void _drop;
 		expect(() => validateInterpolationManifest({ ...VALID_MANIFEST, io: ioNoName })).toThrow(
 			/io.flowOutputName must be a non-empty string/
 		);

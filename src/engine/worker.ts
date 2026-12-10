@@ -8396,10 +8396,9 @@ async function handleInterpolationProbe(): Promise<void> {
 }
 
 async function handleInterpolationLoadModel(
-	cmd: Extract<InterpolationWorkerCommand, { type: 'interp-load-model' }>
-): Promise<void> {
 	// Single deployed model in v1; `catalogId` is reserved for future selection.
-	void cmd.catalogId;
+	_cmd: Extract<InterpolationWorkerCommand, { type: 'interp-load-model' }>
+): Promise<void> {
 	const engine = ensureInterpolationEngine();
 	if (!engine) {
 		post({
@@ -8497,8 +8496,7 @@ function handleInterpolationDispose(): void {
 /** Phase 32b: lazily build the beauty engine and trigger a model load. The
  *  frame-coupled face/landmark path is pinned to ORT-WebGPU, so the command's
  *  `preferredExecutionProvider` only matters for a future reduced/export path. */
-function handleLoadBeautyModel(cmd: Extract<WorkerCommand, { type: 'load-beauty-model' }>): void {
-	void cmd;
+function handleLoadBeautyModel(_cmd: Extract<WorkerCommand, { type: 'load-beauty-model' }>): void {
 	const engine = ensureBeautyEngine();
 	if (!engine) {
 		post({
@@ -9843,11 +9841,9 @@ self.addEventListener('message', (event: MessageEvent<WorkerCommand>) => {
 			break;
 		case 'capture-recovery-import':
 			// TODO: Phase 41 — T7 crash recovery: scan + import orphaned session
-			void cmd;
 			break;
 		case 'capture-recovery-discard':
 			// TODO: Phase 41 — T7 crash recovery: discard orphaned session
-			void cmd;
 			break;
 		// Phase 45: Program Mode
 		case 'program-start':
