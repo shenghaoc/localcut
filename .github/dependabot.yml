@@ -12,11 +12,33 @@ updates:
       - 'dependencies'
     commit-message:
       prefix: 'deps'
+    # vite-plus pins its own Vite core (the `vite` catalog alias to
+    # @voidzero-dev/vite-plus-core), Vitest and @vitest/browser-playwright to
+    # exact versions. Bumping any of them on its own breaks the toolchain
+    # (#177, #190), so they only move with vite-plus. Bump the `vite-plus`
+    # catalog line, run `vp install`, then run `pnpm exec vp migrate
+    # --no-interactive --no-agent --no-editor --no-hooks`;
+    # scripts/check-toolchain-pins.mjs fails CI until the catalog matches.
+    ignore:
+      - dependency-name: 'vite'
+      - dependency-name: 'vitest'
+      - dependency-name: '@vitest/*'
     groups:
-      # vite-plugin-solid major bumps track Vite majors; land together.
+      # A vite-plus bump PR updates only the `vite-plus` catalog line, so it
+      # fails the pin guard on purpose; its log prints the catalog lines to
+      # paste (or the `pnpm exec vp migrate` command). All update types, so
+      # a major bump arrives the same way.
+      vite-plus-toolchain:
+        patterns:
+          - 'vite-plus'
+        update-types:
+          - 'major'
+          - 'minor'
+          - 'patch'
+      # vite-plugin-solid majors track Vite majors, which now arrive through
+      # vite-plus. Keep them in their own PR.
       vite-solid-toolchain:
         patterns:
-          - 'vite'
           - 'vite-plugin-solid'
         update-types:
           - 'major'
@@ -27,11 +49,8 @@ updates:
         update-types:
           - 'minor'
           - 'patch'
-      vite:
+      vite-plugins:
         patterns:
-          - 'vite'
-          - 'vitest'
-          - '@vitest/*'
           - 'vite-plugin-pwa'
         update-types:
           - 'minor'

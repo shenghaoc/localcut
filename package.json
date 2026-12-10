@@ -19,6 +19,7 @@
 		"format:check": "vp fmt --check .",
 		"typecheck": "tsc --noEmit",
 		"check": "vp run check:format && vp run check:lint && vp run check:typecheck && vp run check:test && vp run check:build",
+		"check:pins": "node scripts/check-toolchain-pins.mjs",
 		"build:wasm": "node scripts/build-wasm.mjs",
 		"build:wasm:rnnoise": "node scripts/build-rnnoise-wasm.mjs",
 		"build:wasm:beat": "node scripts/build-wasm-beat.mjs",

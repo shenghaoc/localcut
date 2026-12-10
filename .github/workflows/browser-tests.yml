@@ -14,8 +14,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Single source of truth for the Playwright version: the exact
+  # @playwright/test pin in package.json. The container tag below is built
+  # from this output, so a Dependabot bump of @playwright/test moves the
+  # image with it (Dependabot never edits workflow image tags).
+  playwright-version:
+    name: Resolve Playwright version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - name: Checkout package.json
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: package.json
+          sparse-checkout-cone-mode: false
+      - name: Read @playwright/test pin
+        id: read
+        run: |
+          VERSION=$(node -p "require('./package.json').devDependencies['@playwright/test'] ?? ''")
+          # The image tag needs an exact version; a range such as ^1.65.0 has no tag.
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error file=package.json::@playwright/test must be an exact version (found '${VERSION}'); the Playwright container tag is derived from it." >&2
+            exit 1
+          fi
+          echo "Playwright ${VERSION}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
   browser-tests:
     name: Vitest Browser Mode
+    needs: playwright-version
     # ARM64 hosted runner (GA on free tier for public repos, Aug 2025).
     # Required because the container image below is `-arm64`-suffixed,
     # which forces the linux/arm64 manifest — pulling it on x64 would
@@ -29,17 +58,21 @@ jobs:
     # mirror.
     #
     # Tag breakdown:
-    #   v1.64.0    — must match @playwright/test in package.json; Playwright's
-    #                JS API looks for binaries at a version-specific path.
+    #   v<version> — the @playwright/test pin from package.json, read by the
+    #                `playwright-version` job above. Playwright's JS API looks
+    #                for browser binaries at a version-specific path, so the
+    #                image must match the installed package exactly; deriving
+    #                the tag keeps one copy of the version. The pin-guard step
+    #                below also checks every installed `playwright` matches it.
     #   -resolute  — Ubuntu 26.04 LTS (Resolute Raccoon) base; newer glibc /
     #                fonts than `-noble` (24.04). Container OS does not need
     #                to match the runner host OS.
     #   -arm64     — explicit arch tag (pairs with the ARM64 runner above).
-    #                Could use the multi-arch `v1.64.0-resolute` tag instead,
-    #                but the explicit suffix matches the preference set in
-    #                PR #126 review.
+    #                Could use the multi-arch `v<version>-resolute` tag
+    #                instead, but the explicit suffix matches the preference
+    #                set in PR #126 review.
     container:
-      image: mcr.microsoft.com/playwright:v1.64.0-resolute-arm64
+      image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-resolute-arm64
       # --ipc=host shares the runner's IPC namespace so Chromium's heavy
       # /dev/shm usage isn't capped by Docker's default 64 MB segment
       # (recommended by https://playwright.dev/docs/docker#recommended-docker-configuration;
@@ -71,5 +104,9 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-playwright-pnpm-
       - name: pnpm install
         run: pnpm install --frozen-lockfile
+      # Before any `vp` command: a vite-plus/core mismatch makes `vp run` fail
+      # at task planning with a less direct message.
+      - name: Check toolchain pins
+        run: node scripts/check-toolchain-pins.mjs
       - name: Run browser tests
         run: pnpm exec vp run test:browser
