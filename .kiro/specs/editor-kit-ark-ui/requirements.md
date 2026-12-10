@@ -1,5 +1,11 @@
 # Requirements: Editor Kit Ark UI Refresh
 
+> **Superseded (primitive layer):** Ark UI has no Solid 2 release, so the
+> popover, tabs, toggle-group, and menu primitives are now in-house components
+> in `src/ui/components/`. See
+> [`feature-solid-2-migration`](../feature-solid-2-migration/design.md) §0 and §3.
+> The chrome layout and accessibility contract in this spec still apply.
+
 > Status: **Implemented.** The Ark structural/accessibility contract remains
 > current. Visual tokens are governed by
 > [`feature-design-system-foundation`](../feature-design-system-foundation/requirements.md).

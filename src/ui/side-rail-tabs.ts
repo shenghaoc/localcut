@@ -57,12 +57,18 @@ export function sideRailTabLabel(tab: SideRailTab): string {
 	return SIDE_RAIL_TABS.find((entry) => entry.id === tab)?.label ?? 'Inspector';
 }
 
+/** Element-id builders in the shape the Tabs primitive's `ids` prop takes. */
+export const SIDE_RAIL_TAB_ELEMENT_IDS = {
+	trigger: (tab: string): string => `tab-${tab}`,
+	content: (tab: string): string => `panel-${tab}`
+} as const;
+
 export function sideRailTabTriggerId(tab: SideRailTab): string {
-	return `tab-${tab}`;
+	return SIDE_RAIL_TAB_ELEMENT_IDS.trigger(tab);
 }
 
 export function sideRailTabPanelId(tab: SideRailTab): string {
-	return `panel-${tab}`;
+	return SIDE_RAIL_TAB_ELEMENT_IDS.content(tab);
 }
 
 export function migrateLegacySideRailTab(value: string | null): SideRailTab | null {
