@@ -35,6 +35,7 @@ Any non-trivial logic change **must** come with tests; the test count must not d
 - Worker message dispatch (tested by integration).
 - Shader correctness (GPU required; validate visually or with GPU conformance tools).
 - SolidJS reactivity internals — test observable behaviour, not signal wiring.
+- Wall-clock timing budgets — one sample on a shared CI runner is noisy. Measure them in a co-located `*.bench.ts` Vitest benchmark (`vp run bench`, not a CI gate) and keep a correctness assertion at the same input size in the unit test (example: `src/engine/auto-zoom.bench.ts`).
 
 ## Integration Smoke Test
 

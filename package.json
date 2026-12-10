@@ -11,6 +11,7 @@
 		"preview": "vp build && wrangler dev",
 		"test": "vp test run",
 		"test:watch": "vp test",
+		"bench": "vp test bench --run",
 		"test:browser": "vp test run --config vitest.browser.config.ts",
 		"test:browser:watch": "vp test --config vitest.browser.config.ts",
 		"deploy": "vp build && wrangler deploy",

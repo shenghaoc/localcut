@@ -688,8 +688,13 @@ in `src/engine/shaders/`).
   array; single event → one proposal; two events inside 2 s and 15 %
   threshold → one cluster; two events outside threshold → two clusters;
   overlapping proposals merge at 50 ms boundary; determinism check (same input
-  twice → same output); performance bound — 216 000 synthetic entries under
-  100 ms (measured with `performance.now()` in the test; asserted `< 100`).
+  twice → same output); correctness at scale — 216 000 synthetic entries
+  (shared generator in `src/engine/auto-zoom-fixtures.ts`): event counts sum
+  to the input size and proposals stay ordered.
+- **`src/engine/auto-zoom.bench.ts`**: R3.4 timing budget — median latency of
+  `clusterEvents` on the same 216 000-entry log under 100 ms. Run with
+  `vp run bench`; not part of the CI quality gate, because one wall-clock
+  sample on a shared runner is noisy.
 - **`src/engine/callout.test.ts`**: `calloutContentHash` invalidates on each
   individual `style` and `geometry` field change; `parseCalloutPayload` accepts
   valid and rejects missing/extra/wrong-type fields; `normalizeCalloutPayload`
