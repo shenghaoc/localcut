@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vite-plus/test';
 import { applyProposal, clusterEvents, DEFAULT_AUTO_ZOOM_PARAMS } from './auto-zoom';
+import { makeOneHourClickLog } from './auto-zoom-fixtures';
 import type { DomEventLogEntry } from './dom-event-log';
 
 type Entry = DomEventLogEntry;
@@ -73,18 +74,72 @@ describe('clusterEvents', () => {
 		expect(r1).toEqual(r2);
 	});
 
-	it('completes under 100ms for 216,000 entries', () => {
-		const entries: Entry[] = Array.from({ length: 216_000 }, (_, i) => ({
-			t: i * (3_600_000_000 / 216_000), // spread over 1 hour in µs
-			kind: 'click' as const,
-			x: Math.sin(i * 0.01) * 0.3 + 0.5,
-			y: Math.cos(i * 0.01) * 0.3 + 0.5
-		}));
-		const start = performance.now();
+	// Correctness at the R3.4 scale (1-hour log at 60 Hz). The < 100 ms budget is
+	// measured by auto-zoom.bench.ts (`vp run bench`), not asserted here: one
+	// wall-clock sample on a shared CI runner is too noisy to gate on.
+	it('clusters a 216,000-entry (1-hour) log without losing events', () => {
+		const entries = makeOneHourClickLog();
 		const result = clusterEvents(entries, DEFAULT_AUTO_ZOOM_PARAMS, 0);
-		const elapsed = performance.now() - start;
-		expect(elapsed).toBeLessThan(100);
 		expect(result.length).toBeGreaterThan(0);
+		// Every click lands in exactly one proposal (merges sum their counts).
+		expect(result.reduce((sum, p) => sum + p.cluster.eventCount, 0)).toBe(entries.length);
+		// Proposals cover the log from first to last entry, in order.
+		expect(result[0]!.cluster.startUs).toBe(entries[0]!.t);
+		expect(result.at(-1)!.cluster.endUs).toBe(entries.at(-1)!.t);
+		const mergeThresholdUs = DEFAULT_AUTO_ZOOM_PARAMS.overlapMergeThresholdMs * 1000;
+		result.forEach((p, i) => {
+			expect(p.zoomInAtUs).toBeLessThanOrEqual(p.cluster.startUs);
+			expect(p.zoomOutAtUs).toBeGreaterThan(p.cluster.endUs);
+			// Proposals that stay separate are at least the merge threshold apart.
+			if (i > 0) {
+				expect(p.zoomInAtUs - result[i - 1]!.zoomOutAtUs).toBeGreaterThanOrEqual(mergeThresholdUs);
+			}
+		});
+	});
+
+	// The continuous 1-hour log above collapses into a single proposal, so it
+	// cannot check ordering or separation between proposals. Here 216,000
+	// clicks arrive as 3,600 one-second bursts. The quiet gap between bursts is
+	// wider than lead-in + hold + merge threshold (and the cluster window), so
+	// no two bursts can cluster or merge.
+	it('keeps 3,600 separated bursts in a 216,000-entry log as separate proposals', () => {
+		const { leadInMs, holdMs, overlapMergeThresholdMs, clusterWindowS } = DEFAULT_AUTO_ZOOM_PARAMS;
+		const clicksPerBurst = 60;
+		const burstCount = 3_600;
+		const clickSpacingUs = 1_000_000 / clicksPerBurst; // 60 Hz inside a burst
+		const burstSpanUs = (clicksPerBurst - 1) * clickSpacingUs;
+		const gapUs = (leadInMs + holdMs + overlapMergeThresholdMs) * 1000 + 1_000_000;
+		expect(burstSpanUs + gapUs).toBeGreaterThan(clusterWindowS * 1e6);
+		const burstPeriodUs = burstSpanUs + gapUs;
+
+		const entries: Entry[] = [];
+		for (let b = 0; b < burstCount; b++) {
+			// One fixed position per burst, varied between bursts.
+			const x = 0.5 + 0.3 * Math.sin(b);
+			const y = 0.5 + 0.3 * Math.cos(b);
+			for (let c = 0; c < clicksPerBurst; c++) {
+				entries.push(makeEntry(b * burstPeriodUs + c * clickSpacingUs, x, y));
+			}
+		}
+		expect(entries).toHaveLength(216_000);
+
+		const result = clusterEvents(entries, DEFAULT_AUTO_ZOOM_PARAMS, 0);
+
+		expect(result).toHaveLength(burstCount);
+		const mergeThresholdUs = overlapMergeThresholdMs * 1000;
+		result.forEach((p, b) => {
+			expect(p.cluster.eventCount).toBe(clicksPerBurst);
+			expect(p.cluster.startUs).toBe(b * burstPeriodUs);
+			expect(p.cluster.endUs).toBe(b * burstPeriodUs + burstSpanUs);
+			expect(p.centroidX).toBeCloseTo(0.5 + 0.3 * Math.sin(b), 6);
+			expect(p.centroidY).toBeCloseTo(0.5 + 0.3 * Math.cos(b), 6);
+			if (b > 0) {
+				const prev = result[b - 1]!;
+				// Ordered, non-overlapping, and further apart than the merge threshold.
+				expect(p.zoomInAtUs).toBeGreaterThan(prev.zoomOutAtUs);
+				expect(p.zoomInAtUs - prev.zoomOutAtUs).toBeGreaterThan(mergeThresholdUs);
+			}
+		});
 	});
 });
 

@@ -127,7 +127,10 @@ vp lint .          # Lint
 vp fmt .           # Format
 vp run typecheck   # tsc --noEmit
 vp cache clean     # Clear the Vite+ task cache (node_modules/.vite/task-cache)
+pnpm run check:pins     # Toolchain pin guard (node scripts/check-toolchain-pins.mjs)
 ```
+
+`check:pins` checks that the `pnpm-workspace.yaml` catalog lines for `vite` (the vite-plus-core alias), `vitest` and `@vitest/browser-playwright` equal what the installed `vite-plus` pins, and that every installed `playwright` equals the `@playwright/test` pin (the Browser Tests container tag is derived from it). Run it after install; CI runs it before any `vp` command, because a core mismatch makes `vp run` fail at task planning. On drift it prints the catalog lines to paste; `pnpm exec vp migrate --no-interactive --no-agent --no-editor --no-hooks` applies them in one step. To bump the toolchain, change only the `vite-plus` catalog line, run `vp install`, then run that command.
 
 The `check` quality-gate steps are declared as cached tasks (`check:format`, `check:lint`, `check:typecheck`, `check:test`, `check:build`) in [`vite.config.ts`](vite.config.ts) under `run` — prefixed because a Vite+ task may not share a name with a package.json script — so `vp run check` content-caches each step. CI persists `node_modules/.vite/task-cache` across runs, so a re-push only re-executes the steps whose inputs actually changed.
 

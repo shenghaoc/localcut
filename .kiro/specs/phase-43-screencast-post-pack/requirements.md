@@ -148,8 +148,12 @@ explicitly deferred to a future phase.
   open and on parameter change (re-cluster button). The event log has at most
   one entry per rendered frame (60 Hz × session duration); for sessions up to
   4 hours the log has at most ~864 000 entries. Clustering must complete in
-  under 100 ms for a 1-hour session log (≈ 216 000 entries). A test verifies
-  this bound with a synthetic log.
+  under 100 ms for a 1-hour session log (≈ 216 000 entries). A Vitest
+  benchmark (`src/engine/auto-zoom.bench.ts`, run with `vp run bench`)
+  measures this bound on a synthetic log as the median latency of repeated
+  (warm) runs. It is not a CI gate: one wall-clock sample on a shared CI
+  runner is too noisy to gate on. The unit suite checks clustering
+  correctness on the same 216 000-entry log.
 - **R3.5** If the clip has no associated event log, the Auto-Zoom panel shows
   "No event log available for this clip. Event logs are recorded only for
   own-tab captures."
@@ -337,8 +341,10 @@ explicitly deferred to a future phase.
     synthetic logs (zero events, single event, two events inside/outside the
     2 s / 15 % thresholds, overlapping proposals merge, empty result for
     spread-out events); proposal generation output is deterministic given the
-    same input; performance bound — clustering 216 000 synthetic entries
-    completes under 100 ms (Vitest performance test).
+    same input; correctness at scale — clustering 216 000 synthetic entries
+    loses no events and keeps proposals ordered. The 100 ms bound (R3.4) is
+    measured by the `src/engine/auto-zoom.bench.ts` benchmark, not by a unit
+    test.
   - `src/engine/padded-background.test.ts`: `PaddedBackgroundParams`
     round-trip; shadow cache key derivation; wallpaper sourceId validation
     (present → pass, absent → fallback gradient with console warning).

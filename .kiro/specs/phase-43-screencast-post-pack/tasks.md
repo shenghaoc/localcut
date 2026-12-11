@@ -273,9 +273,11 @@
   → two clusters; two entries at 16 % distance → two clusters; overlapping
   proposals (zoomOut of proposal A > zoomIn of proposal B by > 50 ms) → merged
   into one; determinism check (identical output on second call with same input);
-  performance bound (generate 216 000 synthetic click entries uniformly
-  distributed over 3600 s, measure the monotonic timer before/after `clusterEvents`;
-  assert `elapsed < 100`).
+  correctness at scale (generate 216 000 synthetic click entries uniformly
+  distributed over 3600 s; assert every event lands in exactly one proposal and
+  proposals stay ordered). The R3.4 `< 100 ms` timing bound moved to the
+  `src/engine/auto-zoom.bench.ts` benchmark (`vp run bench`, median of repeated
+  runs); it is not a CI gate.
 - [ ] **T11.3** `src/engine/callout.test.ts` (new): test cases —
   `calloutContentHash` changes when `style.color` changes; changes when
   `style.strokeWidth` changes; changes when `geometry.x1` changes (arrow);

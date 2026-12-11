@@ -18,9 +18,10 @@
  * import it, so it stays out of the app bundle.
  */
 import {
+	ORT_PREVIOUS_RUNTIME_VERSION,
 	ORT_PROXY_ROOT,
-	ORT_RUNTIME_BASE,
-	ORT_WASM_BASE_PATH
+	ORT_RUNTIME_VERSION,
+	ortRuntimeBase
 } from '../engine/ml/ort/ort-runtime-assets';
 
 interface Env {
@@ -47,10 +48,16 @@ const GCS_ORIGIN = 'https://storage.googleapis.com';
  * (COEP: require-corp) and pins the version. The public URL includes that version
  * so immutable HTTP and PWA caches cannot serve a previous runtime's bytes.
  *
- * `ORT_ALLOWED_FILES` pins the exact set the runtime may fetch at this version:
- * the `.mjs` glue modules plus their matching `.wasm` binaries. Any other path
- * under the pinned upstream is rejected — defence in depth against the proxy
- * becoming an open jsDelivr-bouncer.
+ * Two versions are served: the current pin and the previous one, so a tab
+ * still on the previous PWA build keeps loading its runtime after a deploy.
+ * Each version proxies to its own jsDelivr `dist/` folder. Any other version
+ * returns 404.
+ *
+ * `ORT_ALLOWED_FILES` pins the exact set the runtime may fetch: the `.mjs` glue
+ * modules plus their matching `.wasm` binaries. The set is the same in 1.30.0
+ * and 1.31.1; if a future version renames a file, make this per-version. Any
+ * other path under the pinned upstream is rejected — defence in depth against
+ * the proxy becoming an open jsDelivr-bouncer.
  */
 const JSDELIVR_ORIGIN = 'https://cdn.jsdelivr.net';
 const ORT_ALLOWED_FILES: ReadonlySet<string> = new Set([
@@ -62,6 +69,10 @@ const ORT_ALLOWED_FILES: ReadonlySet<string> = new Set([
 	'ort-wasm-simd-threaded.jspi.wasm',
 	'ort-wasm-simd-threaded.mjs',
 	'ort-wasm-simd-threaded.wasm'
+]);
+const ORT_SERVED_VERSIONS: ReadonlySet<string> = new Set([
+	ORT_RUNTIME_VERSION,
+	ORT_PREVIOUS_RUNTIME_VERSION
 ]);
 
 const FORWARDED_RESPONSE_HEADERS = [
@@ -86,11 +97,20 @@ export default {
 			return proxyModel(url, request, GCS_PROXY_PREFIX, GCS_ORIGIN);
 		}
 		if (url.pathname.startsWith(ORT_PROXY_ROOT)) {
-			const file = url.pathname.slice(ORT_WASM_BASE_PATH.length);
-			if (!url.pathname.startsWith(ORT_WASM_BASE_PATH) || !ORT_ALLOWED_FILES.has(file)) {
+			// Expect exactly `/_ort/<version>/<file>`.
+			const parts = url.pathname.slice(ORT_PROXY_ROOT.length).split('/');
+			const [version, file] = parts;
+			if (
+				parts.length !== 2 ||
+				version === undefined ||
+				file === undefined ||
+				!ORT_SERVED_VERSIONS.has(version) ||
+				!ORT_ALLOWED_FILES.has(file)
+			) {
 				return new Response('Not found', { status: 404 });
 			}
-			return proxyModel(url, request, ORT_WASM_BASE_PATH, JSDELIVR_ORIGIN, ORT_RUNTIME_BASE);
+			const prefix = `${ORT_PROXY_ROOT}${version}/`;
+			return proxyModel(url, request, prefix, JSDELIVR_ORIGIN, ortRuntimeBase(version));
 		}
 		return env.ASSETS.fetch(request);
 	}

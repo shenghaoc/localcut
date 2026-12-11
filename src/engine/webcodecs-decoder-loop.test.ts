@@ -68,7 +68,6 @@ function mockVideoDecoderFactory(videoFrames: SpyFrame[]) {
 
 		constructor(init: { output: (f: unknown) => void; error: (e: DOMException) => void }) {
 			outputCallback = init.output;
-			void init.error; // captured for API compatibility, unused in mock
 		}
 
 		get decodeQueueSize() {
@@ -158,7 +157,6 @@ function mockAudioDecoderFactory(audioFrames: SpyAudioData[]) {
 
 		constructor(init: { output: (d: unknown) => void; error: (e: DOMException) => void }) {
 			outputCallback = init.output;
-			void init.error; // captured for API compatibility, unused in mock
 		}
 
 		get decodeQueueSize() {
@@ -474,9 +472,7 @@ const { mockEncodedPackets, mockSinkState, resetMockEncodedPackets, getKeyPacket
 
 vi.mock('mediabunny', () => ({
 	EncodedPacketSink: class {
-		constructor(_track: unknown) {
-			void _track;
-		}
+		constructor(_track: unknown) {}
 		async getKeyPacket(_timestamp?: number, _opts?: unknown) {
 			getKeyPacketCalls.push({ timestamp: _timestamp, opts: _opts });
 			if (mockSinkState.keyPacket) {

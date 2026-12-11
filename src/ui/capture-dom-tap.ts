@@ -61,11 +61,11 @@ function isSameOriginDocument(doc: Document): boolean {
 	try {
 		const view = doc.defaultView;
 		if (!view) return false;
-		// Touching `location.origin` on a cross-origin frame throws SecurityError.
+		// Touching `location.origin` on a cross-origin frame throws SecurityError,
+		// so the read itself is the check (a readable origin is always a string).
 		// We don't compare against window.origin — same-origin iframes may live at
 		// the same origin under a different path, and that's what we want.
-		void view.location.origin;
-		return true;
+		return typeof view.location.origin === 'string';
 	} catch {
 		return false;
 	}

@@ -29,6 +29,11 @@ jobs:
           # `vp install` for us — no separate install step needed.
           cache: true
           run-install: true
+      # Run before any `vp` task: if the catalog's Vite core, Vitest or
+      # @vitest/browser-playwright drift from what vite-plus pins, `vp run`
+      # fails at task planning. This names the drift and prints the fix.
+      - name: Check toolchain pins
+        run: node scripts/check-toolchain-pins.mjs
       # The dependency cache above does NOT cover the Vite+ task cache. Persist
       # it here so `vp run check` (format:check/lint/typecheck/test/build, all
       # defined as tasks in vite.config.ts) replays content-unchanged steps from

@@ -104,7 +104,6 @@ export async function loadOrtModelAsset(
 	// async so an untrusted-host rejection is a rejected promise, not a sync throw.
 	assertTrustedOrtModelUrl(asset.url, origin);
 	const { sameOrigin: _sameOrigin, ...assetDeps } = deps;
-	void _sameOrigin;
 	return loadVerifiedAsset(
 		{ url: asset.url, sizeBytes: asset.sizeBytes, checksum: asset.checksum },
 		assetDeps
